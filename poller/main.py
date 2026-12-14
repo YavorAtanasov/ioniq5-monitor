@@ -69,12 +69,8 @@ def poll_status(vm, vehicle):
         "latitude": g(vehicle, "location_latitude"),
         "longitude": g(vehicle, "location_longitude"),
         # lifetime cumulative counters, if exposed for this brand/region
-        "lifetime_energy_consumed_kwh": _wh_to_kwh(
-            g(vehicle, "total_energy_consumption")
-        ),
-        "lifetime_energy_regen_kwh": _wh_to_kwh(
-            g(vehicle, "total_energy_regeneration")
-        ),
+        "lifetime_energy_consumed_kwh": _wh_to_kwh(g(vehicle, "total_power_consumed")),
+        "lifetime_energy_regen_kwh": _wh_to_kwh(g(vehicle, "total_power_regenerated")),
     }
 
     write_point("vehicle_status", fields)
