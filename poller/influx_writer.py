@@ -6,6 +6,14 @@ from influxdb_client.client.write_api import SYNCHRONOUS
 
 _client = None
 _write_api = None
+_vehicle_tag = None
+
+
+def set_vehicle_tag(vin):
+    """Tag every point with this VIN: the vehicle actually polled, which can
+    differ from BLUELINK_VIN when that is unset or matches no vehicle."""
+    global _vehicle_tag
+    _vehicle_tag = vin
 
 
 def _get_write_api():
@@ -23,7 +31,9 @@ def _get_write_api():
 def write_point(measurement, fields, tags=None, timestamp=None, vehicle_tag=None):
     tags = tags or {}
     timestamp = timestamp or datetime.now(UTC)
-    vehicle_tag = vehicle_tag or os.environ.get("BLUELINK_VIN", "default")
+    vehicle_tag = (
+        vehicle_tag or _vehicle_tag or os.environ.get("BLUELINK_VIN", "default")
+    )
 
     point = Point(measurement).tag("vehicle", vehicle_tag)
     for k, v in tags.items():

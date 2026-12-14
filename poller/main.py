@@ -7,7 +7,7 @@ from pathlib import Path
 
 import schedule
 from common import get_target_vehicle, get_vehicle_manager
-from influx_writer import write_point
+from influx_writer import set_vehicle_tag, write_point
 from version import __version__
 
 STATE_FILE = Path(__file__).resolve().parent / "data" / "state.json"
@@ -240,6 +240,7 @@ def main():
     print("Logged in, fetching vehicle list...", flush=True)
     vm.update_all_vehicles_with_cached_state()
     vehicle = get_target_vehicle(vm)
+    set_vehicle_tag(vehicle.VIN)
     print(f"Poller ready for vehicle id={vehicle.id}", flush=True)
 
     status_minutes = int(os.environ.get("STATUS_POLL_MINUTES", "60"))
