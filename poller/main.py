@@ -78,9 +78,17 @@ def poll_status(vm, vehicle):
         "lifetime_energy_regen_kwh": _wh_to_kwh(g(vehicle, "total_power_regenerated")),
     }
 
-    write_point("vehicle_status", fields)
+    # A cached update returns whatever the car last reported, which can be
+    # hours old. Stamp the point with that report time, not the poll time:
+    # re-polling an unchanged report then overwrites the same point instead
+    # of repeating stale values (e.g. charging power after charging ended).
+    reported_at = g(vehicle, "last_updated_at")
+    if not isinstance(reported_at, datetime):
+        reported_at = None  # write_point falls back to now
+    write_point("vehicle_status", fields, timestamp=reported_at)
     print(
-        f"[status] soc={fields['soc_pct']} range={fields['range_km']} odo={fields['odometer_km']}"
+        f"[status] reported_at={reported_at} soc={fields['soc_pct']} "
+        f"range={fields['range_km']} odo={fields['odometer_km']}"
     )
 
 
