@@ -110,6 +110,7 @@ It can take a few polling cycles (up to an hour, by default) before the dashboar
 | `BLUELINK_BRAND` | `hyundai`, `kia`, or `genesis` |
 | `BLUELINK_REGION` | `EU`, `US`, or `CA` |
 | `BLUELINK_VIN` | (Optional) pick a specific vehicle if your account has more than one |
+| `TZ` | The car's time zone, e.g. `Europe/Berlin` (default UTC). Trips are filed under the car's local date, so set this or late-evening trips can be missed |
 | `STATUS_POLL_MINUTES` | How often to check live status (cached, default 60) |
 | `TRIP_POLL_MINUTES` | How often to check for new trips (cached, default 30) |
 | `ENERGY_POLL_MINUTES` | How often to pull the daily energy breakdown (cached, default 240 — see the rate-limit note above) |

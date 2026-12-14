@@ -2,7 +2,7 @@ import json
 import os
 import time
 import traceback
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import schedule
@@ -12,6 +12,10 @@ from version import __version__
 
 STATE_FILE = Path(__file__).resolve().parent / "data" / "state.json"
 STATE_FILE.parent.mkdir(exist_ok=True)
+
+# How far back poll_trips looks: the first-run backfill, and also the cap on
+# how long a day that keeps failing is retried before it is given up on.
+TRIP_LOOKBACK_DAYS = 6
 
 
 def load_state():
@@ -91,15 +95,19 @@ def _wh_to_kwh(value):
 
 # ---------------- TRIPS POLL (distance/speed/time - cached, safe to poll often) ----------------
 def poll_trips(vm, vehicle, state):
-    today = datetime.now(UTC)
+    # The API files trips under the car's *local* date, so walk local dates,
+    # not UTC ones. In Docker, set TZ in .env to the car's time zone.
+    today = datetime.now().date()
+    earliest = today - timedelta(days=TRIP_LOOKBACK_DAYS)
+    start = earliest
     if state.get("last_trip_date"):
-        start = datetime.fromisoformat(state["last_trip_date"])
-    else:
-        start = today - timedelta(days=6)  # first run: backfill a week
+        # older state files hold a full datetime; .date() reads both formats
+        start = max(datetime.fromisoformat(state["last_trip_date"]).date(), earliest)
 
-    date = start
-    while date.date() <= today.date():
-        yyyymmdd = date.strftime("%Y%m%d")
+    first_failed: date | None = None
+    day = start
+    while day <= today:
+        yyyymmdd = day.strftime("%Y%m%d")
         try:
             vm.update_day_trip_info(vehicle.id, yyyymmdd)
             day_info = g(vehicle, "day_trip_info")
@@ -132,10 +140,14 @@ def poll_trips(vm, vehicle, state):
                 raise
             print(f"[trips] {yyyymmdd} FAILED: {type(e).__name__}: {e}")
             traceback.print_exc()
+            if first_failed is None:
+                first_failed = day
 
-        date += timedelta(days=1)
+        day += timedelta(days=1)
 
-    state["last_trip_date"] = today.isoformat()
+    # Resume from the first day that failed so it is retried next run, instead
+    # of being skipped for good. TRIP_LOOKBACK_DAYS caps how long that lasts.
+    state["last_trip_date"] = (first_failed or today).isoformat()
     save_state(state)
 
 
