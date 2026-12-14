@@ -8,6 +8,7 @@ from pathlib import Path
 import schedule
 from common import get_target_vehicle, get_vehicle_manager
 from influx_writer import write_point
+from version import __version__
 
 STATE_FILE = Path(__file__).resolve().parent / "data" / "state.json"
 STATE_FILE.parent.mkdir(exist_ok=True)
@@ -223,7 +224,7 @@ def poll_energy_daily(vm, vehicle, state):
 
 # ---------------- SCHEDULER ----------------
 def main():
-    print("Starting up...", flush=True)
+    print(f"ioniq5-monitor v{__version__} starting up...", flush=True)
     state = load_state()
     print("Loaded local state, connecting to Bluelink/Kia Connect...", flush=True)
     vm = get_vehicle_manager()

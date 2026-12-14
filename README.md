@@ -165,6 +165,21 @@ grafana/
 
 Issues and pull requests are welcome — especially reports of field names that differ for your brand/region/car generation, since that's the hardest thing to test without a wide range of accounts.
 
+### Versioning and releases
+
+This project follows [Semantic Versioning](https://semver.org/). Releases are automated with [release-please](https://github.com/googleapis/release-please): it reads [Conventional Commit](https://www.conventionalcommits.org/) messages on `main`, keeps an open release PR that bumps the version and updates `CHANGELOG.md`, and tags `vX.Y.Z` plus a GitHub release when that PR is merged.
+
+Use these prefixes in commit messages (or in PR titles, when squash-merging):
+
+| Prefix | Example | Version bump (while < 1.0.0) |
+|---|---|---|
+| `fix:` | `fix: write lifetime energy counters` | patch |
+| `feat:` | `feat: poll outside temperature` | minor |
+| `feat!:` or a `BREAKING CHANGE:` footer | `feat!: rename energy_daily fields` | minor (major from 1.0.0) |
+| `chore:`, `docs:`, `ci:`, `refactor:`, `test:` | `docs: clarify Pi setup` | none |
+
+The poller logs its version on startup, so `docker compose logs poller` shows which release is running.
+
 ## License
 
 No license file is currently included in this repository, which means default copyright applies (all rights reserved) even though the source is public. If you'd like to reuse or modify this project, please open an issue first, or add a license of your choosing before republishing.
