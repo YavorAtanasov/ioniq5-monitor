@@ -57,7 +57,8 @@ These aren't official, aren't guaranteed to stay accurate, and can vary by accou
 - **This project defaults to being conservative** to stay well under any limit while running 24/7:
   - Status polling: every 60 minutes, **cached only**.
   - Trip polling: every 30 minutes, **cached only**.
-  - Daily energy breakdown: every 4 hours, and this one *does* force a refresh (it's the only data that requires it) — kept infrequent deliberately.
+  - Daily energy breakdown: every 4 hours, **cached only**.
+  - The poller never forces a live refresh, so it never wakes the car.
 - **Other apps count against the same limit.** If you also use the official Bluelink/Kia Connect app, a third-party integration (Home Assistant, Optiwatt, etc.), or run this monitor from more than one place at once, they all share the same per-account daily allowance.
 - If you get locked out, it typically clears after 24 hours. If it keeps happening, increase `STATUS_POLL_MINUTES` / `TRIP_POLL_MINUTES` / `ENERGY_POLL_MINUTES` in your `.env` before doing anything else.
 
@@ -111,7 +112,7 @@ It can take a few polling cycles (up to an hour, by default) before the dashboar
 | `BLUELINK_VIN` | (Optional) pick a specific vehicle if your account has more than one |
 | `STATUS_POLL_MINUTES` | How often to check live status (cached, default 60) |
 | `TRIP_POLL_MINUTES` | How often to check for new trips (cached, default 30) |
-| `ENERGY_POLL_MINUTES` | How often to pull the daily energy breakdown (forces a refresh, default 240 — see the rate-limit note above) |
+| `ENERGY_POLL_MINUTES` | How often to pull the daily energy breakdown (cached, default 240 — see the rate-limit note above) |
 | `INFLUX_*` / `GRAFANA_*` | Storage/dashboard credentials — the defaults in `.env.example` work out of the box for local/home use, but change the passwords if this will be reachable from outside your LAN |
 
 ## Running on a Raspberry Pi

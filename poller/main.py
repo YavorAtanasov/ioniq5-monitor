@@ -143,7 +143,7 @@ def poll_trips(vm, vehicle, state):
     save_state(state)
 
 
-# ---------------- DAILY ENERGY POLL (needs a forced refresh, less frequent) ----------------
+# ---------------- DAILY ENERGY POLL (cached, less frequent) ----------------
 def _stat_date_str(stat):
     """DailyDrivingStats.date is a datetime/date object, not a yyyymmdd string - convert it."""
     dt = g(stat, "date")
@@ -155,30 +155,18 @@ def _stat_date_str(stat):
 
 
 def poll_energy_daily(vm, vehicle, state):
-    # Daily energy breakdown (vehicle.daily_stats) has been reported to only
-    # populate after a forced refresh, not a cached update - so this runs on
-    # its own slower schedule and explicitly forces a refresh first.
-    try:
-        if hasattr(vm, "force_refresh_vehicles_states"):
-            vm.force_refresh_vehicles_states(vehicle.id)
-        elif hasattr(vm, "force_refresh_vehicle_state"):
-            vm.force_refresh_vehicle_state(vehicle.id)
-        else:
-            vm.force_refresh_all_vehicles_states()
-    except Exception as e:  # broad catch to keep process running; re-raises interrupts
-        if isinstance(e, (KeyboardInterrupt, SystemExit)):
-            raise
-        print(
-            f"force refresh for daily energy failed, continuing with cached data: {type(e).__name__}: {e}"
-        )
-        traceback.print_exc()
+    # The library fills vehicle.daily_stats during a *cached* update in every
+    # region (EU, CA and US), so there is no need to force a live refresh -
+    # which would wake the car and drain its 12V battery.
+    vm.check_and_refresh_token()
+    vm.update_vehicle_with_cached_state(vehicle.id)
 
     daily_stats = g(vehicle, "daily_stats", []) or []
     available_dates = [_stat_date_str(d) for d in daily_stats]
     if not daily_stats:
         print(
-            "[energy] vehicle.daily_stats is empty after force refresh - "
-            "this brand/region/account may not expose it, or needs update_month_trip_info first."
+            "[energy] vehicle.daily_stats is empty - "
+            "this brand/region/account may not expose it."
         )
         return
     else:
@@ -240,9 +228,7 @@ def main():
 
     status_minutes = int(os.environ.get("STATUS_POLL_MINUTES", "60"))
     trip_minutes = int(os.environ.get("TRIP_POLL_MINUTES", "30"))
-    energy_minutes = int(
-        os.environ.get("ENERGY_POLL_MINUTES", "240")
-    )  # forces a refresh - keep infrequent
+    energy_minutes = int(os.environ.get("ENERGY_POLL_MINUTES", "240"))
 
     def run_status():
         try:
@@ -286,7 +272,7 @@ def main():
     schedule.every(energy_minutes).minutes.do(run_energy)
 
     print(
-        f"Scheduled: status every {status_minutes}m, trips every {trip_minutes}m, energy (forced) every {energy_minutes}m"
+        f"Scheduled: status every {status_minutes}m, trips every {trip_minutes}m, energy every {energy_minutes}m"
     )
     while True:
         schedule.run_pending()
