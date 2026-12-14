@@ -227,6 +227,37 @@ def poll_energy_daily(vm, vehicle, state):
 
 
 # ---------------- SCHEDULER ----------------
+LOGIN_RETRY_FIRST_SECONDS = 5 * 60
+LOGIN_RETRY_MAX_SECONDS = 60 * 60
+
+
+def login_with_retry(vm):
+    """Log in and load the vehicle list, retrying with backoff on failure.
+
+    Exiting instead would let Docker restart the container within seconds,
+    and every restart logs in again - with a wrong password or a vendor
+    outage that quickly burns the daily request limit or locks the account.
+    """
+    delay = LOGIN_RETRY_FIRST_SECONDS
+    while True:
+        try:
+            vm.check_and_refresh_token()
+            print("Logged in, fetching vehicle list...", flush=True)
+            vm.update_all_vehicles_with_cached_state()
+            return
+        except Exception as e:  # broad catch to keep retrying; re-raises interrupts
+            if isinstance(e, (KeyboardInterrupt, SystemExit)):
+                raise
+            print(
+                f"Login failed: {type(e).__name__}: {e}. "
+                f"Retrying in {delay // 60} min.",
+                flush=True,
+            )
+            traceback.print_exc()
+            time.sleep(delay)
+            delay = min(delay * 2, LOGIN_RETRY_MAX_SECONDS)
+
+
 def main():
     print(f"ioniq5-monitor v{__version__} starting up...", flush=True)
     state = load_state()
@@ -236,9 +267,7 @@ def main():
         "VehicleManager created, logging in (this can take a few seconds)...",
         flush=True,
     )
-    vm.check_and_refresh_token()
-    print("Logged in, fetching vehicle list...", flush=True)
-    vm.update_all_vehicles_with_cached_state()
+    login_with_retry(vm)
     vehicle = get_target_vehicle(vm)
     set_vehicle_tag(vehicle.VIN)
     print(f"Poller ready for vehicle id={vehicle.id}", flush=True)
@@ -260,6 +289,8 @@ def main():
 
     def run_trips():
         try:
+            # poll_status/poll_energy_daily refresh the token themselves
+            vm.check_and_refresh_token()
             poll_trips(vm, vehicle, state)
         except (
             Exception
