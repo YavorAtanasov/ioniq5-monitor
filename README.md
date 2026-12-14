@@ -62,7 +62,9 @@ These aren't official, aren't guaranteed to stay accurate, and can vary by accou
 - **Other apps count against the same limit.** If you also use the official Bluelink/Kia Connect app, a third-party integration (Home Assistant, Optiwatt, etc.), or run this monitor from more than one place at once, they all share the same per-account daily allowance.
 - If you get locked out, it typically clears after 24 hours. If it keeps happening, increase `STATUS_POLL_MINUTES` / `TRIP_POLL_MINUTES` / `ENERGY_POLL_MINUTES` in your `.env` before doing anything else.
 
-**In short: the defaults are already tuned to be safe for continuous use. If you make polling more frequent, you're trading dashboard freshness for a real risk of getting rate-limited or draining your 12V battery.**
+- **US accounts: the defaults are too frequent.** Trip polling alone makes 48+ requests a day, well over the ~30 US limit. Something like `STATUS_POLL_MINUTES=180`, `TRIP_POLL_MINUTES=240` and `ENERGY_POLL_MINUTES=720` keeps the total to roughly 20 a day.
+
+**In short: the defaults are tuned for EU accounts running continuously (US accounts: see above). If you make polling more frequent, you're trading dashboard freshness for a real risk of getting rate-limited.**
 
 ## Requirements
 
@@ -115,6 +117,8 @@ It can take a few polling cycles (up to an hour, by default) before the dashboar
 | `TRIP_POLL_MINUTES` | How often to check for new trips (cached, default 30) |
 | `ENERGY_POLL_MINUTES` | How often to pull the daily energy breakdown (cached, default 240 — see the rate-limit note above) |
 | `INFLUX_*` / `GRAFANA_*` | Storage/dashboard credentials — the defaults in `.env.example` work out of the box for local/home use, but change the passwords if this will be reachable from outside your LAN |
+
+> **`INFLUX_ORG`, `INFLUX_BUCKET`, `INFLUX_TOKEN` and the admin user/password only take effect the first time InfluxDB starts**, when it initializes its data volume. Changing them in `.env` afterwards doesn't change InfluxDB: the poller and Grafana then use values InfluxDB doesn't know, and writes/queries fail. Either change them in the InfluxDB UI as well, or start over with `docker compose down -v` (this **deletes all stored data**).
 
 ## Running on a Raspberry Pi
 
