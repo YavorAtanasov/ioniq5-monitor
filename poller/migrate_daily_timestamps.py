@@ -19,6 +19,7 @@ point is kept and the old one is only deleted.
 
 import os
 import sys
+import time
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -26,11 +27,15 @@ from pathlib import Path
 from dotenv import load_dotenv
 from influxdb_client import InfluxDBClient, Point, WritePrecision
 from influxdb_client.client.write_api import SYNCHRONOUS
+from urllib3.exceptions import TimeoutError as Urllib3Timeout
 
 load_dotenv(dotenv_path=Path(__file__).resolve().parent.parent / ".env")
 
 MEASUREMENTS = ("trips", "energy_daily")
 TAGS = {"vehicle", "date", "trip_index"}
+# The client's default 10 s timeout is too short for deletes on a Raspberry Pi
+# (SD card): each delete rewrites index data and can take much longer.
+TIMEOUT_MS = 10 * 60 * 1000
 
 
 def local_midnight(yyyymmdd):
@@ -50,7 +55,10 @@ def main():
         return
 
     with InfluxDBClient(
-        url=os.environ["INFLUX_URL"], token=os.environ["INFLUX_TOKEN"], org=org
+        url=os.environ["INFLUX_URL"],
+        token=os.environ["INFLUX_TOKEN"],
+        org=org,
+        timeout=TIMEOUT_MS,
     ) as client:
         query_api = client.query_api()
         write_api = client.write_api(write_options=SYNCHRONOUS)
@@ -79,7 +87,8 @@ def main():
                     to_move.append((r, tags, target))
 
             old_times = defaultdict(int)
-            written = skipped = 0
+            points = []
+            skipped = 0
             for r, tags, target in to_move:
                 old_times[r["_time"]] += 1
                 if (series_key(r, tags), target) in existing:
@@ -93,19 +102,25 @@ def main():
                         continue
                     if v is not None:
                         point = point.field(k, v)
-                if apply:
-                    write_api.write(bucket=bucket, org=org, record=point)
-                written += 1
+                points.append(point)
 
             print(
                 f"{measurement}: {len(records)} points, {len(to_move)} to move "
-                f"({written} rewritten at local midnight, {skipped} already "
+                f"({len(points)} rewritten at local midnight, {skipped} already "
                 f"there), {len(old_times)} old timestamps to delete"
             )
-            if apply:
-                # Deleting by exact timestamp removes only the old points: none
-                # of the new local-midnight points share a timestamp with them.
-                for t in sorted(old_times):
+            if not apply:
+                continue
+            # Write everything first, delete afterwards: if anything stops
+            # half-way, no data is lost, and running again finishes the job.
+            if points:
+                write_api.write(bucket=bucket, org=org, record=points)
+                print(f"  wrote {len(points)} points")
+            # Deleting by exact timestamp removes only the old points: none
+            # of the new local-midnight points share a timestamp with them.
+            for i, t in enumerate(sorted(old_times), 1):
+                started = time.monotonic()
+                try:
                     delete_api.delete(
                         start=t,
                         stop=t,
@@ -113,6 +128,17 @@ def main():
                         bucket=bucket,
                         org=org,
                     )
+                except (TimeoutError, Urllib3Timeout):
+                    raise SystemExit(
+                        f"\nDeleting {measurement} points at {t} timed out. InfluxDB "
+                        "usually finishes it in the background: wait a few minutes "
+                        "and run this command again - it continues where it stopped."
+                    )
+                print(
+                    f"  deleted old {measurement} points {i}/{len(old_times)} "
+                    f"({t:%Y-%m-%d}, {time.monotonic() - started:.1f}s)",
+                    flush=True,
+                )
 
     if not apply:
         print("\nDry run - nothing changed. Run again with --apply to migrate.")
