@@ -252,6 +252,12 @@ def poll_energy_daily(vm, vehicle, state):
 
 
 # ---------------- SCHEDULER ----------------
+def record_run(job):
+    """Heartbeat for the dashboard's "Poller ran": written after each job that
+    succeeds, so a stale time there means the poller is down or failing."""
+    write_point("poller", {"ok": True}, tags={"job": job})
+
+
 LOGIN_RETRY_FIRST_SECONDS = 5 * 60
 LOGIN_RETRY_MAX_SECONDS = 60 * 60
 
@@ -305,6 +311,7 @@ def main():
     def run_status():
         try:
             poll_status(vm, vehicle)
+            record_run("status")
         except (
             Exception
         ) as e:  # broad catch to keep polling resilient; re-raises interrupts
@@ -318,6 +325,7 @@ def main():
             # poll_status/poll_energy_daily refresh the token themselves
             vm.check_and_refresh_token()
             poll_trips(vm, vehicle, state)
+            record_run("trips")
         except (
             Exception
         ) as e:  # broad catch to keep polling resilient; re-raises interrupts
@@ -329,6 +337,7 @@ def main():
     def run_energy():
         try:
             poll_energy_daily(vm, vehicle, state)
+            record_run("energy")
         except (
             Exception
         ) as e:  # broad catch to keep polling resilient; re-raises interrupts
