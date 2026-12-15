@@ -1,4 +1,6 @@
-hyundai_kia_connect_api>=5.2.1
-influxdb-client>=1.50.0
-python-dotenv>=1.2.4
-schedule>=1.2.2
+# Upper bounds keep a rebuild from silently picking up a breaking major
+# release; Dependabot proposes those as pull requests instead.
+hyundai_kia_connect_api>=5.2.1,<6
+influxdb-client>=1.50.0,<2
+python-dotenv>=1.2.4,<2
+schedule>=1.2.2,<2

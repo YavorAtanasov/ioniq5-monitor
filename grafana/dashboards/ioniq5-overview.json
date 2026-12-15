@@ -18,9 +18,312 @@
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 0,
-  "id": 2,
+  "id": null,
   "links": [],
   "panels": [
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-ioniq5"
+      },
+      "description": "Car reported: when the car last sent data to the vendor's servers. Poller ran: when the poller last completed a job - if this gets old, check `docker compose logs poller`.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "dateTimeAsIso"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Car reported"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Poller ran"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              }
+            ]
+          }
+        ]
+      },
+      "id": 18,
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^(Car reported|Poller ran)$/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.2.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-ioniq5"
+          },
+          "refId": "A",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"soc_pct\")\n  |> group()\n  |> sort(columns: [\"_time\"])\n  |> last()\n  |> keep(columns: [\"_time\"])\n  |> duplicate(column: \"_time\", as: \"Car reported\")\n"
+        },
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-ioniq5"
+          },
+          "refId": "B",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"poller\")\n  |> group()\n  |> sort(columns: [\"_time\"])\n  |> last()\n  |> keep(columns: [\"_time\"])\n  |> duplicate(column: \"_time\", as: \"Poller ran\")\n"
+        }
+      ],
+      "title": "Last Update",
+      "type": "stat",
+      "gridPos": {
+        "h": 3,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-ioniq5"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-RdYlGr"
+          },
+          "mappings": [],
+          "max": 100,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "id": 19,
+      "options": {
+        "displayMode": "basic",
+        "maxVizHeight": 300,
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "namePlacement": "auto",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "sizing": "auto",
+        "valueMode": "color"
+      },
+      "pluginVersion": "11.2.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-ioniq5"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"soc_pct\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> last()\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"SoC\"})\n  |> yield(name: \"soc_pct\")\n",
+          "refId": "A"
+        }
+      ],
+      "title": "SOC Last",
+      "type": "bargauge"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-ioniq5"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-RdYlGr"
+          },
+          "mappings": [],
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "lengthkm"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "id": 20,
+      "options": {
+        "displayMode": "lcd",
+        "maxVizHeight": 300,
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "namePlacement": "auto",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "sizing": "auto",
+        "text": {},
+        "valueMode": "color"
+      },
+      "pluginVersion": "11.2.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-ioniq5"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"range_km\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Range\"})\n  |> yield(name: \"range_km\")\n",
+          "refId": "A"
+        }
+      ],
+      "title": "Range(km)",
+      "type": "bargauge"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-ioniq5"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-RdYlGr"
+          },
+          "mappings": [],
+          "max": 103,
+          "min": 0,
+          "thresholds": {
+            "mode": "percentage",
+            "steps": [
+              {
+                "color": "purple",
+                "value": null
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "id": 21,
+      "options": {
+        "displayMode": "basic",
+        "maxVizHeight": 300,
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "namePlacement": "auto",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "sizing": "auto",
+        "valueMode": "color"
+      },
+      "pluginVersion": "11.2.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-ioniq5"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"battery12v_pct\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> last()\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"12V SoC\"})\n  |> yield(name: \"battery12v_pct\")\n",
+          "refId": "A"
+        }
+      ],
+      "title": "12V SOC",
+      "type": "bargauge"
+    },
     {
       "datasource": {
         "type": "influxdb",
@@ -49,6 +352,9 @@
             },
             "insertNulls": false,
             "lineInterpolation": "linear",
+            "lineStyle": {
+              "fill": "solid"
+            },
             "lineWidth": 1,
             "pointSize": 5,
             "scaleDistribution": {
@@ -64,6 +370,7 @@
               "mode": "off"
             }
           },
+          "fieldMinMax": false,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
@@ -80,31 +387,20 @@
           },
           "unit": "percent"
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "soc_pct"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "SoC"
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 0
+        "y": 3
       },
       "id": 1,
       "options": {
         "legend": {
-          "calcs": [],
+          "calcs": [
+            "lastNotNull"
+          ],
           "displayMode": "list",
           "placement": "bottom",
           "showLegend": true
@@ -114,13 +410,14 @@
           "sort": "none"
         }
       },
+      "pluginVersion": "11.2.0",
       "targets": [
         {
           "datasource": {
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"soc_pct\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> yield(name: \"soc_pct\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"soc_pct\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"SoC\"})\n  |> yield(name: \"soc_pct\")\n",
           "refId": "A"
         }
       ],
@@ -186,31 +483,20 @@
           },
           "unit": "lengthkm"
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "range_km"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Range (Km)"
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 0
+        "y": 3
       },
       "id": 2,
       "options": {
         "legend": {
-          "calcs": [],
+          "calcs": [
+            "lastNotNull"
+          ],
           "displayMode": "list",
           "placement": "bottom",
           "showLegend": true
@@ -226,7 +512,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"range_km\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> yield(name: \"range_km\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"range_km\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Range\"})\n  |> yield(name: \"range_km\")\n",
           "refId": "A"
         }
       ],
@@ -292,43 +578,20 @@
           },
           "unit": "velocitykmh"
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "_value"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Max Speed Km/h"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "avg_speed_kmh"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Avg Speed Km/h"
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 8
+        "y": 11
       },
       "id": 3,
       "options": {
         "legend": {
-          "calcs": [],
+          "calcs": [
+            "lastNotNull"
+          ],
           "displayMode": "list",
           "placement": "bottom",
           "showLegend": true
@@ -344,7 +607,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"trips\")\n  |> filter(fn: (r) => r._field == \"avg_speed_kmh\")\n  |> drop(columns: [\"trip_index\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\"])\n  |> aggregateWindow(every: 1d, fn: mean, createEmpty: false)\n  |> yield(name: \"avg_speed_kmh\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"trips\")\n  |> filter(fn: (r) => r._field == \"avg_speed_kmh\" or r._field == \"duration_min\")\n  |> group()\n  |> pivot(rowKey: [\"_time\", \"date\", \"trip_index\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.avg_speed_kmh and exists r.duration_min)\n  |> map(fn: (r) => ({_time: r._time, weighted: r.avg_speed_kmh * r.duration_min, minutes: r.duration_min}))\n  |> group(columns: [\"_time\"])\n  |> reduce(identity: {weighted: 0.0, minutes: 0.0}, fn: (r, accumulator) => ({weighted: accumulator.weighted + r.weighted, minutes: accumulator.minutes + r.minutes}))\n  |> group()\n  |> filter(fn: (r) => r.minutes > 0.0)\n  |> map(fn: (r) => ({_time: r._time, _value: r.weighted / r.minutes}))\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Avg Speed\"})\n  |> yield(name: \"avg_speed_kmh\")\n",
           "refId": "A"
         },
         {
@@ -352,7 +615,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"trips\")\n  |> filter(fn: (r) => r._field == \"max_speed_kmh\")\n  |> drop(columns: [\"trip_index\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\"])\n  |> aggregateWindow(every: 1d, fn: max, createEmpty: false)\n  |> yield(name: \"max_speed_kmh\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"trips\")\n  |> filter(fn: (r) => r._field == \"max_speed_kmh\")\n  |> group(columns: [\"_time\"])\n  |> max()\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Max Speed\"})\n  |> yield(name: \"max_speed_kmh\")\n",
           "refId": "B"
         }
       ],
@@ -367,7 +630,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "palette-classic"
+            "mode": "thresholds"
           },
           "custom": {
             "axisBorderShow": false,
@@ -376,7 +639,7 @@
             "axisLabel": "",
             "axisPlacement": "auto",
             "fillOpacity": 80,
-            "gradientMode": "none",
+            "gradientMode": "hue",
             "hideFrom": {
               "legend": false,
               "tooltip": false,
@@ -406,26 +669,13 @@
           },
           "unit": "lengthkm"
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "distance_km"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Distance (Km)"
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 8
+        "y": 11
       },
       "id": 4,
       "options": {
@@ -434,7 +684,10 @@
         "fullHighlight": false,
         "groupWidth": 0.7,
         "legend": {
-          "calcs": [],
+          "calcs": [
+            "mean",
+            "stdDev"
+          ],
           "displayMode": "list",
           "placement": "bottom",
           "showLegend": true
@@ -449,13 +702,14 @@
         "xTickLabelRotation": 0,
         "xTickLabelSpacing": 0
       },
+      "pluginVersion": "11.2.0",
       "targets": [
         {
           "datasource": {
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"trips\")\n  |> filter(fn: (r) => r._field == \"distance_km\")\n  |> drop(columns: [\"trip_index\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\"])\n  |> aggregateWindow(every: 1d, fn: sum, createEmpty: false)\n  |> yield(name: \"distance_km\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"trips\")\n  |> filter(fn: (r) => r._field == \"distance_km\")\n  |> group(columns: [\"_time\"])\n  |> sum()\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Distance\"})\n  |> yield(name: \"distance_km\")\n",
           "refId": "A"
         }
       ],
@@ -510,8 +764,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "red",
@@ -521,43 +774,20 @@
           },
           "unit": "kwatth"
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "_value consumed_kwh"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Consumed (KWh)"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "_value regen_kwh"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Regen (KWh)"
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 16
+        "y": 19
       },
       "id": 5,
       "options": {
         "legend": {
-          "calcs": [],
+          "calcs": [
+            "lastNotNull"
+          ],
           "displayMode": "list",
           "placement": "bottom",
           "showLegend": true
@@ -573,7 +803,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"consumed_kwh\")\n  |> drop(columns: [\"date\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> yield(name: \"consumed_kwh\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"consumed_kwh\")\n  |> drop(columns: [\"date\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Consumed\"})\n  |> yield(name: \"consumed_kwh\")\n",
           "refId": "A"
         },
         {
@@ -581,7 +811,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"regen_kwh\")\n  |> drop(columns: [\"date\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> yield(name: \"regen_kwh\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"regen_kwh\")\n  |> drop(columns: [\"date\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Regenerated\"})\n  |> yield(name: \"regen_kwh\")\n",
           "refId": "B"
         }
       ],
@@ -615,7 +845,10 @@
               "viz": false
             },
             "insertNulls": false,
-            "lineInterpolation": "linear",
+            "lineInterpolation": "smooth",
+            "lineStyle": {
+              "fill": "solid"
+            },
             "lineWidth": 1,
             "pointSize": 5,
             "scaleDistribution": {
@@ -636,8 +869,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "red",
@@ -645,18 +877,29 @@
               }
             ]
           },
-          "unit": "short"
+          "unit": "short",
+          "decimals": 1
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "_value"
+              "options": "Average (total)"
             },
             "properties": [
               {
-                "id": "displayName",
-                "value": "KW/100Km"
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    10,
+                    10
+                  ],
+                  "fill": "dash"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
               }
             ]
           }
@@ -666,12 +909,14 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 16
+        "y": 19
       },
       "id": 6,
       "options": {
         "legend": {
-          "calcs": [],
+          "calcs": [
+            "lastNotNull"
+          ],
           "displayMode": "list",
           "placement": "bottom",
           "showLegend": true
@@ -687,8 +932,24 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"kwh_per_100km\")\n  |> drop(columns: [\"date\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> yield(name: \"kwh_per_100km\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"kwh_per_100km\")\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Total\"})\n  |> yield(name: \"total_kwh_per_100km\")\n",
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-ioniq5"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"engine_kwh\" or r._field == \"climate_kwh\" or r._field == \"devices_kwh\" or r._field == \"distance_km\")\n  |> group()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.distance_km and r.distance_km > 0.0 and exists r.engine_kwh)\n  |> map(fn: (r) => ({_time: r._time, _value: (r.engine_kwh + (if exists r.climate_kwh then r.climate_kwh else 0.0) + (if exists r.devices_kwh then r.devices_kwh else 0.0)) / r.distance_km * 100.0}))\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Driving\"})\n  |> yield(name: \"driving_kwh_per_100km\")\n",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-ioniq5"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"consumed_kwh\" or r._field == \"distance_km\")\n  |> group()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> fill(column: \"consumed_kwh\", value: 0.0)\n  |> fill(column: \"distance_km\", value: 0.0)\n  |> sort(columns: [\"_time\"])\n  |> cumulativeSum(columns: [\"consumed_kwh\", \"distance_km\"])\n  |> filter(fn: (r) => r.distance_km > 0.0)\n  |> map(fn: (r) => ({_time: r._time, _value: r.consumed_kwh / r.distance_km * 100.0}))\n  |> rename(columns: {_value: \"Average (total)\"})\n  |> yield(name: \"average_kwh_per_100km\")\n",
+          "refId": "C"
         }
       ],
       "title": "Efficiency (kWh / 100km) per Day",
@@ -730,8 +991,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "red",
@@ -741,62 +1001,13 @@
           },
           "unit": "kwatth"
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "_value engine_kwh"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Engine (KWh)"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "_value climate_kwh"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "AC (KWh)"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "_value devices_kwh"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Device (KWh)"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "_value battery_care_kwh"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Battery Care (KWh)"
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 24
+        "y": 27
       },
       "id": 7,
       "options": {
@@ -805,14 +1016,16 @@
         "fullHighlight": false,
         "groupWidth": 0.7,
         "legend": {
-          "calcs": [],
+          "calcs": [
+            "last"
+          ],
           "displayMode": "list",
           "placement": "bottom",
           "showLegend": true
         },
         "orientation": "auto",
         "showValue": "auto",
-        "stacking": "none",
+        "stacking": "percent",
         "tooltip": {
           "mode": "single",
           "sort": "none"
@@ -827,7 +1040,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"engine_kwh\")\n  |> drop(columns: [\"date\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> yield(name: \"engine_kwh\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"engine_kwh\")\n  |> drop(columns: [\"date\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Engine\"})\n  |> yield(name: \"engine_kwh\")\n",
           "refId": "A"
         },
         {
@@ -835,7 +1048,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"climate_kwh\")\n  |> drop(columns: [\"date\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> yield(name: \"climate_kwh\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"climate_kwh\")\n  |> drop(columns: [\"date\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"AC\"})\n  |> yield(name: \"climate_kwh\")\n",
           "refId": "B"
         },
         {
@@ -843,7 +1056,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"devices_kwh\")\n  |> drop(columns: [\"date\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> yield(name: \"devices_kwh\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"devices_kwh\")\n  |> drop(columns: [\"date\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Devices\"})\n  |> yield(name: \"devices_kwh\")\n",
           "refId": "C"
         },
         {
@@ -851,7 +1064,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"battery_care_kwh\")\n  |> drop(columns: [\"date\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> yield(name: \"battery_care_kwh\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"battery_care_kwh\")\n  |> drop(columns: [\"date\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Battery Care\"})\n  |> yield(name: \"battery_care_kwh\")\n",
           "refId": "D"
         }
       ],
@@ -863,10 +1076,12 @@
         "type": "influxdb",
         "uid": "influxdb-ioniq5"
       },
+      "description": "",
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "palette-classic"
+            "mode": "continuous-RdYlGr",
+            "seriesBy": "min"
           },
           "custom": {
             "axisBorderShow": false,
@@ -877,16 +1092,16 @@
             "barAlignment": 0,
             "barWidthFactor": 0.6,
             "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
+            "fillOpacity": 20,
+            "gradientMode": "scheme",
             "hideFrom": {
               "legend": false,
               "tooltip": false,
               "viz": false
             },
             "insertNulls": false,
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
+            "lineInterpolation": "smooth",
+            "lineWidth": 3,
             "pointSize": 5,
             "scaleDistribution": {
               "type": "linear"
@@ -895,53 +1110,42 @@
             "spanNulls": false,
             "stacking": {
               "group": "A",
-              "mode": "none"
+              "mode": "normal"
             },
             "thresholdsStyle": {
-              "mode": "off"
+              "mode": "dashed+area"
             }
           },
+          "fieldMinMax": false,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "red"
               },
               {
-                "color": "red",
-                "value": 80
+                "color": "green",
+                "value": 60
               }
             ]
           },
           "unit": "percent"
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "battery12v_pct"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Baterry 12V SoC"
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 24
+        "y": 27
       },
       "id": 8,
       "options": {
         "legend": {
-          "calcs": [],
+          "calcs": [
+            "lastNotNull"
+          ],
           "displayMode": "list",
           "placement": "bottom",
           "showLegend": true
@@ -951,13 +1155,14 @@
           "sort": "none"
         }
       },
+      "pluginVersion": "11.2.0",
       "targets": [
         {
           "datasource": {
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"battery12v_pct\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> yield(name: \"battery12v_pct\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"battery12v_pct\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"12V Battery\"})\n  |> yield(name: \"battery12v_pct\")\n",
           "refId": "A"
         }
       ],
@@ -1012,8 +1217,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "red",
@@ -1023,26 +1227,13 @@
           },
           "unit": "kwatt"
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "charging_power_kw"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Charging Power KW"
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 32
+        "y": 35
       },
       "id": 9,
       "options": {
@@ -1063,7 +1254,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"charging_power_kw\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> yield(name: \"charging_power_kw\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"charging_power_kw\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Charging Power\"})\n  |> yield(name: \"charging_power_kw\")\n",
           "refId": "A"
         }
       ],
@@ -1089,7 +1280,7 @@
             "barAlignment": 0,
             "barWidthFactor": 0.6,
             "drawStyle": "line",
-            "fillOpacity": 0,
+            "fillOpacity": 20,
             "gradientMode": "none",
             "hideFrom": {
               "legend": false,
@@ -1097,8 +1288,11 @@
               "viz": false
             },
             "insertNulls": false,
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
+            "lineInterpolation": "smooth",
+            "lineStyle": {
+              "fill": "solid"
+            },
+            "lineWidth": 3,
             "pointSize": 5,
             "scaleDistribution": {
               "type": "linear"
@@ -1118,41 +1312,30 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "red",
                 "value": 80
               }
             ]
-          }
+          },
+          "unit": "lengthkm"
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "odometer_km"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Odometer"
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 32
+        "y": 35
       },
       "id": 10,
       "options": {
         "legend": {
-          "calcs": [],
+          "calcs": [
+            "lastNotNull"
+          ],
           "displayMode": "list",
           "placement": "bottom",
           "showLegend": true
@@ -1169,7 +1352,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"odometer_km\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> yield(name: \"odometer_km\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"odometer_km\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Odometer\"})\n  |> yield(name: \"odometer_km\")\n",
           "refId": "A"
         }
       ],
@@ -1178,7 +1361,6 @@
     },
     {
       "datasource": {
-        "default": true,
         "type": "influxdb",
         "uid": "influxdb-ioniq5"
       },
@@ -1196,8 +1378,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "red",
@@ -1208,18 +1389,6 @@
           "unit": "short"
         },
         "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "date"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "dateTimeAsIso"
-              }
-            ]
-          },
           {
             "matcher": {
               "id": "byName",
@@ -1238,7 +1407,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 40
+        "y": 43
       },
       "id": 11,
       "options": {
@@ -1266,7 +1435,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"trips\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> group()\n  |> pivot(rowKey: [\"_time\", \"date\", \"trip_index\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> sort(columns: [\"_time\"], desc: true)\n  |> limit(n: 100)\n  |> yield(name: \"trips\")",
+          "query": "import \"strings\"\n\nfrom(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"trips\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> group()\n  |> pivot(rowKey: [\"_time\", \"date\", \"trip_index\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  // \"20261215\" -> \"2026-12-15\": the panel's number unit would otherwise show it as \"20.3 Mil\"\n  |> map(fn: (r) => ({r with date: strings.substring(v: r.date, start: 0, end: 4) + \"-\" + strings.substring(v: r.date, start: 4, end: 6) + \"-\" + strings.substring(v: r.date, start: 6, end: 8)}))\n  |> sort(columns: [\"_time\"], desc: true)\n  |> limit(n: 100)\n  |> yield(name: \"trips\")\n",
           "refId": "A"
         }
       ],
@@ -1281,7 +1450,8 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "continuous-GrYlRd"
+            "mode": "fixed",
+            "fixedColor": "#6E7079"
           },
           "custom": {
             "fillOpacity": 70,
@@ -1294,13 +1464,38 @@
             "lineWidth": 0,
             "spanNulls": false
           },
-          "mappings": [],
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "No",
+                  "color": "#6E7079",
+                  "index": 0
+                },
+                "false": {
+                  "text": "No",
+                  "color": "#6E7079",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Yes",
+                  "color": "#5794F2",
+                  "index": 1
+                },
+                "true": {
+                  "text": "Yes",
+                  "color": "#5794F2",
+                  "index": 1
+                }
+              }
+            }
+          ],
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "red",
@@ -1310,38 +1505,13 @@
           },
           "unit": "short"
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "ac_on"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "AC On"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "defrost_on"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Defrost On"
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 48
+        "y": 51
       },
       "id": 14,
       "options": {
@@ -1365,7 +1535,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"ac_on\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> yield(name: \"ac_on\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"ac_on\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"AC On\"})\n  |> yield(name: \"ac_on\")\n",
           "refId": "A"
         },
         {
@@ -1373,7 +1543,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"defrost_on\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> yield(name: \"defrost_on\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"defrost_on\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Defrost On\"})\n  |> yield(name: \"defrost_on\")\n",
           "refId": "B"
         }
       ],
@@ -1388,7 +1558,8 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "thresholds"
+            "mode": "fixed",
+            "fixedColor": "#6E7079"
           },
           "custom": {
             "fillOpacity": 70,
@@ -1401,13 +1572,38 @@
             "lineWidth": 0,
             "spanNulls": false
           },
-          "mappings": [],
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "No",
+                  "color": "#6E7079",
+                  "index": 0
+                },
+                "false": {
+                  "text": "No",
+                  "color": "#6E7079",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Yes",
+                  "color": "#73BF69",
+                  "index": 1
+                },
+                "true": {
+                  "text": "Yes",
+                  "color": "#73BF69",
+                  "index": 1
+                }
+              }
+            }
+          ],
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "red",
@@ -1417,38 +1613,13 @@
           },
           "unit": "short"
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "door_locked"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Doors Locked"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "ignition_on"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Ignition On"
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 48
+        "y": 51
       },
       "id": 13,
       "options": {
@@ -1473,7 +1644,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"door_locked\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> yield(name: \"door_locked\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"door_locked\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Doors Locked\"})\n  |> yield(name: \"door_locked\")\n",
           "refId": "A"
         },
         {
@@ -1481,7 +1652,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"ignition_on\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> yield(name: \"ignition_on\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"ignition_on\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Ignition On\"})\n  |> yield(name: \"ignition_on\")\n",
           "refId": "B"
         }
       ],
@@ -1496,7 +1667,8 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "continuous-GrYlRd"
+            "mode": "fixed",
+            "fixedColor": "#6E7079"
           },
           "custom": {
             "fillOpacity": 70,
@@ -1509,13 +1681,38 @@
             "lineWidth": 0,
             "spanNulls": false
           },
-          "mappings": [],
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "No",
+                  "color": "#73BF69",
+                  "index": 0
+                },
+                "false": {
+                  "text": "No",
+                  "color": "#73BF69",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Yes",
+                  "color": "#F2495C",
+                  "index": 1
+                },
+                "true": {
+                  "text": "Yes",
+                  "color": "#F2495C",
+                  "index": 1
+                }
+              }
+            }
+          ],
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "red",
@@ -1525,26 +1722,13 @@
           },
           "unit": "short"
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "tire_warning"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Tire Warning"
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 56
+        "y": 59
       },
       "id": 16,
       "options": {
@@ -1568,7 +1752,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"tire_warning\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> yield(name: \"tire_warning\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"tire_warning\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Tire Warning\"})\n  |> yield(name: \"tire_warning\")\n",
           "refId": "A"
         }
       ],
@@ -1577,7 +1761,6 @@
     },
     {
       "datasource": {
-        "default": true,
         "type": "influxdb",
         "uid": "influxdb-ioniq5"
       },
@@ -1589,8 +1772,7 @@
             "mode": "percentage",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -1608,36 +1790,84 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "charge_time_dc_min"
+              "options": "Charge Time DC"
             },
             "properties": [
               {
-                "id": "displayName",
-                "value": "Charge Time DC"
+                "id": "unit",
+                "value": "m"
+              },
+              {
+                "id": "max",
+                "value": 18
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "charge_time_station_min"
+              "options": "Charge Time AC"
             },
             "properties": [
               {
-                "id": "displayName",
-                "value": "Charge Time AC"
+                "id": "max",
+                "value": 480
+              },
+              {
+                "id": "unit",
+                "value": "m"
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "charge_time_mobile_min"
+              "options": "Charge Time Mobile"
             },
             "properties": [
               {
-                "id": "displayName",
-                "value": "Charge Time Mobile"
+                "id": "unit",
+                "value": "m"
+              },
+              {
+                "id": "max",
+                "value": 1425
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "D"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyEUR"
+              },
+              {
+                "id": "max",
+                "value": 13.06
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "E"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "kwatth"
+              },
+              {
+                "id": "max",
+                "value": 85
+              },
+              {
+                "id": "decimals",
+                "value": 2
               }
             ]
           }
@@ -1647,7 +1877,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 56
+        "y": 59
       },
       "id": 15,
       "options": {
@@ -1672,7 +1902,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"charge_time_dc_min\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> yield(name: \"charge_time_dc_min\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"charge_time_dc_min\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Charge Time DC\"})\n  |> yield(name: \"charge_time_dc_min\")\n",
           "refId": "A"
         },
         {
@@ -1680,7 +1910,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"charge_time_station_min\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> yield(name: \"charge_time_station_min\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"charge_time_station_min\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Charge Time AC\"})\n  |> yield(name: \"charge_time_station_min\")\n",
           "refId": "B"
         },
         {
@@ -1688,8 +1918,26 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"charge_time_mobile_min\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> yield(name: \"charge_time_mobile_min\")",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"charge_time_mobile_min\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Charge Time Mobile\"})\n  |> yield(name: \"charge_time_mobile_min\")\n",
           "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-ioniq5"
+          },
+          "hide": false,
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"charge_time_station_min\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> sort(columns: [\"_time\"], desc: true)\n  |> limit(n: 1)\n  |> map(fn: (r) => ({ r with _value: (float(v: r._value) / 60.0) * 11.0 * 0.16 }))\n  |> rename(columns: {_field: \"charge_eur\"})\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Cost AC\"})\n  |> yield(name: \"charge_time_station_min\")\n",
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-ioniq5"
+          },
+          "hide": false,
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"charge_time_station_min\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> sort(columns: [\"_time\"], desc: true)\n  |> limit(n: 1)\n  |> map(fn: (r) => ({ r with _value: (float(v: r._value) / 60.0) * 11.0}))\n  |> rename(columns: {_field: \"charge_eur\"})\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Energy AC\"})\n  |> yield(name: \"charge_kw_h\")\n",
+          "refId": "E"
         }
       ],
       "title": "Time to Full Charge by Method (min)",
@@ -1697,7 +1945,6 @@
     },
     {
       "datasource": {
-        "default": true,
         "type": "influxdb",
         "uid": "influxdb-ioniq5"
       },
@@ -1713,13 +1960,13 @@
               "viz": false
             }
           },
+          "fieldMinMax": false,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "red",
@@ -1739,14 +1986,14 @@
         "h": 12,
         "w": 24,
         "x": 0,
-        "y": 64
+        "y": 67
       },
       "id": 17,
       "options": {
         "basemap": {
           "config": {},
           "name": "Basemap",
-          "tooltip": false,
+          "tooltip": true,
           "type": "osm-standard"
         },
         "controls": {
@@ -1760,12 +2007,12 @@
         "layers": [
           {
             "config": {
-              "showLegend": true,
+              "showLegend": false,
               "style": {
                 "color": {
-                  "fixed": "dark-green"
+                  "fixed": "dark-red"
                 },
-                "opacity": 0.4,
+                "opacity": 1,
                 "rotation": {
                   "fixed": 0,
                   "max": 360,
@@ -1773,12 +2020,12 @@
                   "mode": "mod"
                 },
                 "size": {
-                  "fixed": 5,
+                  "fixed": 40,
                   "max": 15,
                   "min": 2
                 },
                 "symbol": {
-                  "fixed": "img/icons/marker/circle.svg",
+                  "fixed": "img/icons/unicons/car.svg",
                   "mode": "fixed"
                 },
                 "symbolAlign": {
@@ -1813,9 +2060,9 @@
           "allLayers": false,
           "id": "fit",
           "lastOnly": true,
-          "lat": 43.249171,
+          "lat": 0,
           "layer": "Vehicle position",
-          "lon": 27.978528,
+          "lon": 0,
           "shared": false,
           "zoom": 15
         }
@@ -1827,7 +2074,7 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: \"vehicle\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"latitude\" or r._field == \"longitude\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> group()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.latitude and exists r.longitude)\n  |> sort(columns: [\"_time\"], desc: true)\n  |> limit(n: 1)\n  |> yield(name: \"location\")\n  ",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"vehicle_status\")\n  |> filter(fn: (r) => r._field == \"latitude\" or r._field == \"longitude\")\n  |> drop(columns: [\"_start\", \"_stop\"])\n  |> group()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.latitude and exists r.longitude)\n  |> sort(columns: [\"_time\"], desc: true)\n  |> limit(n: 1)\n  |> yield(name: \"location\")\n",
           "refId": "A"
         }
       ],
@@ -1835,7 +2082,6 @@
       "type": "geomap"
     }
   ],
-  "refresh": "5m",
   "schemaVersion": 39,
   "tags": [
     "ioniq5",
@@ -1853,6 +2099,6 @@
   "timezone": "browser",
   "title": "Ioniq 5 Monitor",
   "uid": "ioniq5-overview",
-  "version": 37,
+  "version": 1,
   "weekStart": ""
 }

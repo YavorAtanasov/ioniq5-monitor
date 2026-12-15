@@ -76,4 +76,10 @@ def get_target_vehicle(vm: VehicleManager):
     vehicles = list(vm.vehicles.values())
     if not vehicles:
         raise SystemExit("No vehicles found on this account.")
+    if vin:
+        print(
+            f"WARNING: BLUELINK_VIN={vin} matches no vehicle on this account "
+            f"(found: {[v.VIN for v in vehicles]}). Using {vehicles[0].VIN}.",
+            flush=True,
+        )
     return vehicles[0]

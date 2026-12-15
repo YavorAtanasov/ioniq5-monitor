@@ -22,6 +22,14 @@ services:
     volumes:
       - influxdb-data:/var/lib/influxdb2
       - influxdb-config:/etc/influxdb2
+    # Lets grafana/poller wait until InfluxDB actually accepts requests,
+    # not just until its container has started.
+    healthcheck:
+      test: ["CMD", "influx", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
 
   grafana:
     image: grafana/grafana-oss:11.2.0
@@ -44,7 +52,8 @@ services:
       - ./grafana/provisioning:/etc/grafana/provisioning
       - ./grafana/dashboards:/var/lib/grafana/dashboards
     depends_on:
-      - influxdb
+      influxdb:
+        condition: service_healthy
 
   poller:
     build: ./poller
@@ -53,7 +62,8 @@ services:
     env_file:
       - .env
     depends_on:
-      - influxdb
+      influxdb:
+        condition: service_healthy
     volumes:
       - ./poller/data:/app/data   # local cache: last-polled-date, raw dumps
 

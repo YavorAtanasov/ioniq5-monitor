@@ -57,11 +57,14 @@ These aren't official, aren't guaranteed to stay accurate, and can vary by accou
 - **This project defaults to being conservative** to stay well under any limit while running 24/7:
   - Status polling: every 60 minutes, **cached only**.
   - Trip polling: every 30 minutes, **cached only**.
-  - Daily energy breakdown: every 4 hours, and this one *does* force a refresh (it's the only data that requires it) — kept infrequent deliberately.
+  - Daily energy breakdown: every 4 hours, **cached only**.
+  - The poller never forces a live refresh, so it never wakes the car.
 - **Other apps count against the same limit.** If you also use the official Bluelink/Kia Connect app, a third-party integration (Home Assistant, Optiwatt, etc.), or run this monitor from more than one place at once, they all share the same per-account daily allowance.
 - If you get locked out, it typically clears after 24 hours. If it keeps happening, increase `STATUS_POLL_MINUTES` / `TRIP_POLL_MINUTES` / `ENERGY_POLL_MINUTES` in your `.env` before doing anything else.
 
-**In short: the defaults are already tuned to be safe for continuous use. If you make polling more frequent, you're trading dashboard freshness for a real risk of getting rate-limited or draining your 12V battery.**
+- **US accounts: the defaults are too frequent.** Trip polling alone makes 48+ requests a day, well over the ~30 US limit. Something like `STATUS_POLL_MINUTES=180`, `TRIP_POLL_MINUTES=240` and `ENERGY_POLL_MINUTES=720` keeps the total to roughly 20 a day.
+
+**In short: the defaults are tuned for EU accounts running continuously (US accounts: see above). If you make polling more frequent, you're trading dashboard freshness for a real risk of getting rate-limited.**
 
 ## Requirements
 
@@ -109,10 +112,35 @@ It can take a few polling cycles (up to an hour, by default) before the dashboar
 | `BLUELINK_BRAND` | `hyundai`, `kia`, or `genesis` |
 | `BLUELINK_REGION` | `EU`, `US`, or `CA` |
 | `BLUELINK_VIN` | (Optional) pick a specific vehicle if your account has more than one |
+| `TZ` | The car's time zone, e.g. `Europe/Berlin` (default UTC). Trips are filed under the car's local date, so set this or late-evening trips can be missed. Daily stats are stamped at local midnight |
 | `STATUS_POLL_MINUTES` | How often to check live status (cached, default 60) |
 | `TRIP_POLL_MINUTES` | How often to check for new trips (cached, default 30) |
-| `ENERGY_POLL_MINUTES` | How often to pull the daily energy breakdown (forces a refresh, default 240 — see the rate-limit note above) |
+| `ENERGY_POLL_MINUTES` | How often to pull the daily energy breakdown (cached, default 240 — see the rate-limit note above) |
 | `INFLUX_*` / `GRAFANA_*` | Storage/dashboard credentials — the defaults in `.env.example` work out of the box for local/home use, but change the passwords if this will be reachable from outside your LAN |
+
+> **`INFLUX_ORG`, `INFLUX_BUCKET`, `INFLUX_TOKEN` and the admin user/password only take effect the first time InfluxDB starts**, when it initializes its data volume. Changing them in `.env` afterwards doesn't change InfluxDB: the poller and Grafana then use values InfluxDB doesn't know, and writes/queries fail. Either change them in the InfluxDB UI as well, or start over with `docker compose down -v` (this **deletes all stored data**).
+
+## Upgrading
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+**Upgrading from 0.1.0 or earlier:** daily stats and trips used to be stamped at midnight UTC; they're now stamped at midnight in your `TZ`. Set `TZ` in `.env`, then move the existing points once — otherwise days the poller rewrites show up twice:
+
+```bash
+docker compose run --rm poller python migrate_daily_timestamps.py          # dry run: shows what would change
+docker compose run --rm poller python migrate_daily_timestamps.py --apply  # do it
+```
+
+It's safe to run more than once, and before or after the new poller has started.
+
+**The poller now runs as an unprivileged user (UID 1000)** instead of root. Files an older version wrote to `poller/data/` belong to root, so give them to that user once (the poller stops with this hint if it can't write there):
+
+```bash
+docker compose run --rm --user root poller chown -R 1000:1000 /app/data
+```
 
 ## Running on a Raspberry Pi
 
@@ -154,6 +182,7 @@ poller/
   influx_writer.py     # InfluxDB write helper
   dump_fields.py            # run once - dumps your account's raw field names
   main.py               # scheduler: status + trip + energy polling
+  migrate_daily_timestamps.py  # one-time upgrade: daily points to local midnight
 grafana/
   provisioning/
     datasources/datasource.yml
