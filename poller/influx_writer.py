@@ -1,8 +1,10 @@
 import os
+import re
 from datetime import UTC, datetime
 
 from influxdb_client import InfluxDBClient, Point, WritePrecision
 from influxdb_client.client.write_api import SYNCHRONOUS
+from influxdb_client.rest import ApiException
 
 _client = None
 _write_api = None
@@ -28,28 +30,48 @@ def _get_write_api():
     return _write_api
 
 
+def _normalize(v):
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, (int, float)):
+        return float(v)
+    return str(v)
+
+
+# InfluxDB rejects a whole point if any one field changes type, e.g. a flag the
+# API sent as 0/1 arriving as true/false after a library update. It names only
+# the first conflicting field, so drop fields one at a time and retry.
+_TYPE_CONFLICT = re.compile(r'field type conflict: input field \\?"([^"\\]+)\\?"')
+
+
 def write_point(measurement, fields, tags=None, timestamp=None, vehicle_tag=None):
     tags = tags or {}
     timestamp = timestamp or datetime.now(UTC)
     vehicle_tag = (
         vehicle_tag or _vehicle_tag or os.environ.get("BLUELINK_VIN", "default")
     )
+    fields = {k: _normalize(v) for k, v in fields.items() if v is not None}
 
-    point = Point(measurement).tag("vehicle", vehicle_tag)
-    for k, v in tags.items():
-        point = point.tag(k, str(v))
-    for k, v in fields.items():
-        if v is None:
-            continue
-        if isinstance(v, bool):
+    while fields:
+        point = Point(measurement).tag("vehicle", vehicle_tag)
+        for k, v in tags.items():
+            point = point.tag(k, str(v))
+        for k, v in fields.items():
             point = point.field(k, v)
-        elif isinstance(v, (int, float)):
-            point = point.field(k, float(v))
-        else:
-            point = point.field(k, str(v))
-    point = point.time(timestamp, WritePrecision.MS)
-
-    write_api = _get_write_api()
-    write_api.write(
-        bucket=os.environ["INFLUX_BUCKET"], org=os.environ["INFLUX_ORG"], record=point
-    )
+        point = point.time(timestamp, WritePrecision.MS)
+        try:
+            _get_write_api().write(
+                bucket=os.environ["INFLUX_BUCKET"],
+                org=os.environ["INFLUX_ORG"],
+                record=point,
+            )
+            return
+        except ApiException as e:
+            match = _TYPE_CONFLICT.search(str(e.body)) if e.status == 422 else None
+            if not match or match.group(1) not in fields:
+                raise
+            name = match.group(1)
+            print(
+                f"[influx] {measurement}.{name}={fields.pop(name)!r} has a different "
+                "type than earlier points; writing the point without it"
+            )
