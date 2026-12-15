@@ -112,13 +112,29 @@ It can take a few polling cycles (up to an hour, by default) before the dashboar
 | `BLUELINK_BRAND` | `hyundai`, `kia`, or `genesis` |
 | `BLUELINK_REGION` | `EU`, `US`, or `CA` |
 | `BLUELINK_VIN` | (Optional) pick a specific vehicle if your account has more than one |
-| `TZ` | The car's time zone, e.g. `Europe/Berlin` (default UTC). Trips are filed under the car's local date, so set this or late-evening trips can be missed |
+| `TZ` | The car's time zone, e.g. `Europe/Berlin` (default UTC). Trips are filed under the car's local date, so set this or late-evening trips can be missed. Daily stats are stamped at local midnight |
 | `STATUS_POLL_MINUTES` | How often to check live status (cached, default 60) |
 | `TRIP_POLL_MINUTES` | How often to check for new trips (cached, default 30) |
 | `ENERGY_POLL_MINUTES` | How often to pull the daily energy breakdown (cached, default 240 — see the rate-limit note above) |
 | `INFLUX_*` / `GRAFANA_*` | Storage/dashboard credentials — the defaults in `.env.example` work out of the box for local/home use, but change the passwords if this will be reachable from outside your LAN |
 
 > **`INFLUX_ORG`, `INFLUX_BUCKET`, `INFLUX_TOKEN` and the admin user/password only take effect the first time InfluxDB starts**, when it initializes its data volume. Changing them in `.env` afterwards doesn't change InfluxDB: the poller and Grafana then use values InfluxDB doesn't know, and writes/queries fail. Either change them in the InfluxDB UI as well, or start over with `docker compose down -v` (this **deletes all stored data**).
+
+## Upgrading
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+**Upgrading from 0.1.0 or earlier:** daily stats and trips used to be stamped at midnight UTC; they're now stamped at midnight in your `TZ`. Set `TZ` in `.env`, then move the existing points once — otherwise days the poller rewrites show up twice:
+
+```bash
+docker compose run --rm poller python migrate_daily_timestamps.py          # dry run: shows what would change
+docker compose run --rm poller python migrate_daily_timestamps.py --apply  # do it
+```
+
+It's safe to run more than once, and before or after the new poller has started.
 
 ## Running on a Raspberry Pi
 
@@ -160,6 +176,7 @@ poller/
   influx_writer.py     # InfluxDB write helper
   dump_fields.py            # run once - dumps your account's raw field names
   main.py               # scheduler: status + trip + energy polling
+  migrate_daily_timestamps.py  # one-time upgrade: daily points to local midnight
 grafana/
   provisioning/
     datasources/datasource.yml

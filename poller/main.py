@@ -2,7 +2,7 @@ import json
 import os
 import time
 import traceback
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import schedule
@@ -35,6 +35,15 @@ def load_state():
 
 def save_state(state):
     STATE_FILE.write_text(json.dumps(state, indent=2))
+
+
+def local_midnight(yyyymmdd):
+    """Start of a day in the car's local time zone (TZ), as an aware datetime.
+
+    Daily points (trips, energy) are stamped here so that, with the dashboard
+    in the same time zone, each day's data sits at 00:00 of that day.
+    """
+    return datetime.strptime(yyyymmdd, "%Y%m%d").astimezone()
 
 
 def g(obj, name, default=None):
@@ -120,7 +129,7 @@ def poll_trips(vm, vehicle, state):
             vm.update_day_trip_info(vehicle.id, yyyymmdd)
             day_info = g(vehicle, "day_trip_info")
             trip_list = g(day_info, "trip_list", []) if day_info else []
-            day_ts = datetime.strptime(yyyymmdd, "%Y%m%d").replace(hour=0, tzinfo=UTC)
+            day_ts = local_midnight(yyyymmdd)
             for idx, trip in enumerate(trip_list):
                 fields = {
                     "distance_km": g(trip, "distance"),
@@ -205,7 +214,7 @@ def poll_energy_daily(vm, vehicle, state):
             if consumed_kwh is not None and distance
             else None
         )
-        day_ts = datetime.strptime(yyyymmdd, "%Y%m%d").replace(hour=0, tzinfo=UTC)
+        day_ts = local_midnight(yyyymmdd)
         write_point(
             "energy_daily",
             {
