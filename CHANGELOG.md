@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/YavorAtanasov/ioniq5-monitor/compare/v0.2.0...v0.2.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** move to Python 3.13 and update hyundai_kia_connect_api ([5985a6e](https://github.com/YavorAtanasov/ioniq5-monitor/commit/5985a6e2d943c7e9d5889730c63b423930801e46))
+* **deps:** move to Python 3.13 and update hyundai_kia_connect_api ([317ee08](https://github.com/YavorAtanasov/ioniq5-monitor/commit/317ee08a840dd0d80b13125f6944890c42565732))
+
 ## [0.2.0](https://github.com/YavorAtanasov/ioniq5-monitor/compare/v0.1.0...v0.2.0) (2026-12-15)
 
 
