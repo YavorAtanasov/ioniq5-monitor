@@ -37,6 +37,22 @@ def save_state(state):
     STATE_FILE.write_text(json.dumps(state, indent=2))
 
 
+def check_state_writable():
+    """Stop early if data/ can't be written, before using any API requests.
+
+    Otherwise poll_trips couldn't record its progress and would re-fetch the
+    whole lookback window on every run, quickly using up the daily limit.
+    The usual cause: files created by an older image that ran as root.
+    """
+    target = STATE_FILE if STATE_FILE.exists() else STATE_FILE.parent
+    if not os.access(target, os.W_OK):
+        raise SystemExit(
+            f"Cannot write to {target}. If it was created by an older version "
+            "(which ran as root), run in the project folder: "
+            "docker compose run --rm --user root poller chown -R 1000:1000 /app/data"
+        )
+
+
 def local_midnight(yyyymmdd):
     """Start of a day in the car's local time zone (TZ), as an aware datetime.
 
@@ -269,6 +285,7 @@ def login_with_retry(vm):
 
 def main():
     print(f"ioniq5-monitor v{__version__} starting up...", flush=True)
+    check_state_writable()
     state = load_state()
     print("Loaded local state, connecting to Bluelink/Kia Connect...", flush=True)
     vm = get_vehicle_manager()

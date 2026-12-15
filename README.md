@@ -136,6 +136,12 @@ docker compose run --rm poller python migrate_daily_timestamps.py --apply  # do 
 
 It's safe to run more than once, and before or after the new poller has started.
 
+**The poller now runs as an unprivileged user (UID 1000)** instead of root. Files an older version wrote to `poller/data/` belong to root, so give them to that user once (the poller stops with this hint if it can't write there):
+
+```bash
+docker compose run --rm --user root poller chown -R 1000:1000 /app/data
+```
+
 ## Running on a Raspberry Pi
 
 This stack runs comfortably on a Raspberry Pi 4 (4GB+, 64-bit OS). A few things worth knowing:
