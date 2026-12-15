@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.2](https://github.com/YavorAtanasov/ioniq5-monitor/compare/v0.2.1...v0.2.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* migration timing out on deletes on a Raspberry Pi ([67c94cc](https://github.com/YavorAtanasov/ioniq5-monitor/commit/67c94cce5983fb92d410eaad476a8a003f5abc8a))
+* migration timing out on deletes on a Raspberry Pi ([f16f5a9](https://github.com/YavorAtanasov/ioniq5-monitor/commit/f16f5a9bd2aec9128dde9c2702392d54d8382914))
+
 ## [0.2.1](https://github.com/YavorAtanasov/ioniq5-monitor/compare/v0.2.0...v0.2.1) (2026-12-15)
 
 
