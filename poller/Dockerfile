@@ -1,7 +1,7 @@
 # --- build stage: turn the requirements into wheels ---------------------------
 # A compiler is only needed if some dependency has no prebuilt wheel for this
 # CPU; keeping it in this stage keeps it out of the final image.
-FROM python:3.12-slim AS build
+FROM python:3.13-slim AS build
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential \
@@ -15,7 +15,7 @@ RUN pip wheel --no-cache-dir --wheel-dir /wheels \
     --extra-index-url https://www.piwheels.org/simple -r requirements.txt
 
 # --- runtime stage --------------------------------------------------------------
-FROM python:3.12-slim
+FROM python:3.13-slim
 
 WORKDIR /app
 
