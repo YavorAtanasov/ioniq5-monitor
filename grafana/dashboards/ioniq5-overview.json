@@ -1435,7 +1435,8 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "continuous-GrYlRd"
+            "mode": "fixed",
+            "fixedColor": "#6E7079"
           },
           "custom": {
             "fillOpacity": 70,
@@ -1448,7 +1449,33 @@
             "lineWidth": 0,
             "spanNulls": false
           },
-          "mappings": [],
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "No",
+                  "color": "#6E7079",
+                  "index": 0
+                },
+                "false": {
+                  "text": "No",
+                  "color": "#6E7079",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Yes",
+                  "color": "#5794F2",
+                  "index": 1
+                },
+                "true": {
+                  "text": "Yes",
+                  "color": "#5794F2",
+                  "index": 1
+                }
+              }
+            }
+          ],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -1516,7 +1543,8 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "thresholds"
+            "mode": "fixed",
+            "fixedColor": "#6E7079"
           },
           "custom": {
             "fillOpacity": 70,
@@ -1529,7 +1557,33 @@
             "lineWidth": 0,
             "spanNulls": false
           },
-          "mappings": [],
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "No",
+                  "color": "#6E7079",
+                  "index": 0
+                },
+                "false": {
+                  "text": "No",
+                  "color": "#6E7079",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Yes",
+                  "color": "#73BF69",
+                  "index": 1
+                },
+                "true": {
+                  "text": "Yes",
+                  "color": "#73BF69",
+                  "index": 1
+                }
+              }
+            }
+          ],
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -1598,7 +1652,8 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "continuous-GrYlRd"
+            "mode": "fixed",
+            "fixedColor": "#6E7079"
           },
           "custom": {
             "fillOpacity": 70,
@@ -1611,7 +1666,33 @@
             "lineWidth": 0,
             "spanNulls": false
           },
-          "mappings": [],
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "No",
+                  "color": "#73BF69",
+                  "index": 0
+                },
+                "false": {
+                  "text": "No",
+                  "color": "#73BF69",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Yes",
+                  "color": "#F2495C",
+                  "index": 1
+                },
+                "true": {
+                  "text": "Yes",
+                  "color": "#F2495C",
+                  "index": 1
+                }
+              }
+            }
+          ],
           "thresholds": {
             "mode": "absolute",
             "steps": [
