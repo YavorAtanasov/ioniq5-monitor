@@ -866,18 +866,29 @@
               }
             ]
           },
-          "unit": "short"
+          "unit": "short",
+          "decimals": 1
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "Mean kWh/100 km"
+              "options": "Average (total)"
             },
             "properties": [
               {
-                "id": "custom.lineInterpolation",
-                "value": "smooth"
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    10,
+                    10
+                  ],
+                  "fill": "dash"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
               }
             ]
           }
@@ -910,34 +921,27 @@
             "type": "influxdb",
             "uid": "influxdb-ioniq5"
           },
-          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"kwh_per_100km\")\n  |> drop(columns: [\"date\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"kWh/100 km\"})\n  |> yield(name: \"kwh_per_100km\")\n",
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"kwh_per_100km\")\n  |> group()\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Total\"})\n  |> yield(name: \"total_kwh_per_100km\")\n",
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-ioniq5"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"engine_kwh\" or r._field == \"climate_kwh\" or r._field == \"devices_kwh\" or r._field == \"distance_km\")\n  |> group()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.distance_km and r.distance_km > 0.0 and exists r.engine_kwh)\n  |> map(fn: (r) => ({_time: r._time, _value: (r.engine_kwh + (if exists r.climate_kwh then r.climate_kwh else 0.0) + (if exists r.devices_kwh then r.devices_kwh else 0.0)) / r.distance_km * 100.0}))\n  |> sort(columns: [\"_time\"])\n  |> rename(columns: {_value: \"Driving\"})\n  |> yield(name: \"driving_kwh_per_100km\")\n",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-ioniq5"
+          },
+          "query": "from(bucket: v.defaultBucket)\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"energy_daily\")\n  |> filter(fn: (r) => r._field == \"consumed_kwh\" or r._field == \"distance_km\")\n  |> group()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> fill(column: \"consumed_kwh\", value: 0.0)\n  |> fill(column: \"distance_km\", value: 0.0)\n  |> sort(columns: [\"_time\"])\n  |> cumulativeSum(columns: [\"consumed_kwh\", \"distance_km\"])\n  |> filter(fn: (r) => r.distance_km > 0.0)\n  |> map(fn: (r) => ({_time: r._time, _value: r.consumed_kwh / r.distance_km * 100.0}))\n  |> rename(columns: {_value: \"Average (total)\"})\n  |> yield(name: \"average_kwh_per_100km\")\n",
+          "refId": "C"
         }
       ],
       "title": "Efficiency (kWh / 100km) per Day",
-      "transformations": [
-        {
-          "id": "calculateField",
-          "options": {
-            "alias": "Mean kWh/100 km",
-            "binary": {
-              "left": "kWh/100 km"
-            },
-            "cumulative": {
-              "field": "kWh/100 km",
-              "reducer": "mean"
-            },
-            "mode": "cumulativeFunctions",
-            "reduce": {
-              "include": [
-                "kWh/100 km"
-              ],
-              "reducer": "mean"
-            },
-            "replaceFields": false
-          }
-        }
-      ],
       "type": "timeseries"
     },
     {
