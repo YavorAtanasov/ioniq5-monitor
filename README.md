@@ -19,9 +19,13 @@ A pre-built Grafana dashboard with:
 - **Charging**: charging power, time-to-full by method (AC / DC / mobile), your configured charge limits and the range they translate to
 - **Schedule**: off-peak charging window and departure/preconditioning schedule, at a glance
 - **Vehicle state**: doors/trunk/hood, lock state, ignition, climate control, tire pressure warnings, 12V battery health
+- **Vehicle health**: per-tyre, washer fluid, brake fluid and smart-key battery warnings, the car's own 30-day consumption, target range at the charge limit, and an energy counter since your data starts
+- **Monthly trips**: trip count, distance and drive time per month, plus a chart of trips by start hour
+- **Battery health**: a rough usable-capacity trend estimated from your own data (set `BATTERY_CAPACITY_KWH` for a % of nominal)
 - **Location**: last known position on a map
+- **Weather**: daily temperature and precipitation from [Open-Meteo](https://open-meteo.com/) (free, no key), plotted against your efficiency and climate-control share, and recorded as the outside temperature at the start of each trip. The car's position, rounded to ~1 km, is sent to Open-Meteo to look up the weather; set `WEATHER_LATITUDE` / `WEATHER_LONGITUDE` to use a fixed location instead.
 
-All of it lives in your own InfluxDB instance, so it's yours to keep, query, or export — no third party ever sees it.
+All of it lives in your own InfluxDB instance, so it's yours to keep, query, or export — the only thing that leaves your machine, besides the requests to Hyundai/Kia, is the approximate (about 1 km) location sent to Open-Meteo to look up the weather. Set `WEATHER_LATITUDE` / `WEATHER_LONGITUDE` to use a fixed location of your choice instead.
 
 <img width="3024" height="5980" alt="image" src="https://github.com/user-attachments/assets/ee64b98b-f827-46b7-9da4-c6fe6a0b8170" />
 
@@ -58,6 +62,7 @@ These aren't official, aren't guaranteed to stay accurate, and can vary by accou
   - Status polling: every 60 minutes, **cached only**.
   - Trip polling: every 30 minutes, **cached only**.
   - Daily energy breakdown: every 4 hours, **cached only**.
+  - Monthly trip summary: one extra request a day (two on the first run and when a new month starts), **cached only**.
   - The poller never forces a live refresh, so it never wakes the car.
 - **Other apps count against the same limit.** If you also use the official Bluelink/Kia Connect app, a third-party integration (Home Assistant, Optiwatt, etc.), or run this monitor from more than one place at once, they all share the same per-account daily allowance.
 - If you get locked out, it typically clears after 24 hours. If it keeps happening, increase `STATUS_POLL_MINUTES` / `TRIP_POLL_MINUTES` / `ENERGY_POLL_MINUTES` in your `.env` before doing anything else.
@@ -115,10 +120,19 @@ It can take a few polling cycles (up to an hour, by default) before the dashboar
 | `TZ` | The car's time zone, e.g. `Europe/Berlin` (default UTC). Trips are filed under the car's local date, so set this or late-evening trips can be missed. Daily stats are stamped at local midnight |
 | `STATUS_POLL_MINUTES` | How often to check live status (cached, default 60) |
 | `TRIP_POLL_MINUTES` | How often to check for new trips (cached, default 30) |
+| `WEATHER_POLL_MINUTES` | How often to fetch weather from Open-Meteo (default 180) |
+| `WEATHER_LATITUDE` / `WEATHER_LONGITUDE` | Optional fixed location for the weather; empty uses the car's position, rounded to ~1 km |
 | `ENERGY_POLL_MINUTES` | How often to pull the daily energy breakdown (cached, default 240 — see the rate-limit note above) |
+| `BATTERY_CAPACITY_KWH` | Optional nominal battery size in kWh (e.g. `77.4` for IONIQ 5 Long Range 2022-24). Adds "% of nominal" to the battery-health panel |
 | `INFLUX_*` / `GRAFANA_*` | Storage/dashboard credentials — the defaults in `.env.example` work out of the box for local/home use, but change the passwords if this will be reachable from outside your LAN |
 
 > **`INFLUX_ORG`, `INFLUX_BUCKET`, `INFLUX_TOKEN` and the admin user/password only take effect the first time InfluxDB starts**, when it initializes its data volume. Changing them in `.env` afterwards doesn't change InfluxDB: the poller and Grafana then use values InfluxDB doesn't know, and writes/queries fail. Either change them in the InfluxDB UI as well, or start over with `docker compose down -v` (this **deletes all stored data**).
+
+### Battery health (rough trend)
+
+The poller estimates the battery's usable capacity from data it already stores: on days with no charging, the energy the car reports using (`consumed_kwh`) divided by the share of the battery lost that day (SoC drop). It is averaged over the last 30 days, written daily as `battery_health` and shown in the "Battery health (trend)" panel, together with the car's own range-at-100% estimate. It needs a few weeks of data, and nothing is written until at least 20 SoC points were lost on non-charging days.
+
+Treat it as a trend, not a measurement: SoC lost while parked is not part of the consumed energy, which biases the estimate low; temperature changes it (cold winter days read lower); and SoC is a whole number, which limits the precision. A young battery is expected to look flat. Both `capacity_est_kwh` (from consumed) and `capacity_est_net_kwh` (consumed minus regen) are stored.
 
 ## Upgrading
 
@@ -167,7 +181,6 @@ This stack runs comfortably on a Raspberry Pi 4 (4GB+, 64-bit OS). A few things 
 ## Ideas for extending this
 
 - **Cost tracking**: multiply daily `consumed_kwh` by your electricity tariff.
-- **Efficiency vs. temperature**: correlate kWh/100km against outside temperature (e.g. via [Open-Meteo](https://open-meteo.com/), no API key needed).
 - **Alerting**: a Grafana alert if the 12V battery % drops below a threshold, or if SoC hasn't moved in N days (parked-and-forgotten / dead 12V risk).
 
 ## Project layout
@@ -181,7 +194,11 @@ poller/
   common.py           # env loading, region/brand mapping, VehicleManager setup
   influx_writer.py     # InfluxDB write helper
   dump_fields.py            # run once - dumps your account's raw field names
-  main.py               # scheduler: status + trip + energy polling
+  main.py               # scheduler: status + trip + energy + weather polling
+  vehicle_fields.py     # pure helpers turning API values into dashboard fields
+  weather.py            # Open-Meteo client: daily weather and hourly temperature
+  battery_health.py     # battery degradation (state of health) estimates
+  tests/                # pytest suite for the helpers above
   migrate_daily_timestamps.py  # one-time upgrade: daily points to local midnight
 grafana/
   provisioning/

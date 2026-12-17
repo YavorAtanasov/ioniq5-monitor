@@ -1,3 +1,4 @@
 # Lint/format tools, pinned so CI and local runs agree (Dependabot updates them).
 ruff==0.17.7
 black==26.12.0
+pytest==8.4.2
