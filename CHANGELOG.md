@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/YavorAtanasov/ioniq5-monitor/compare/v0.2.2...v0.3.0) (2026-12-18)
+
+
+### Features
+
+* add unused API fields, weather and battery-health trend ([9b78361](https://github.com/YavorAtanasov/ioniq5-monitor/commit/9b78361162b927ab4649d65ff31d369df28218b0))
+* add unused API fields, weather and battery-health trend ([ca55c36](https://github.com/YavorAtanasov/ioniq5-monitor/commit/ca55c36093c09c83e7dbb85ec45b895b46f240b1))
+
+
+### Bug Fixes
+
+* Recent Trips table failing on the string start_time field ([3fd451c](https://github.com/YavorAtanasov/ioniq5-monitor/commit/3fd451c88b038fd531bd9c2af12d345ed7606eee))
+
 ## [0.2.2](https://github.com/YavorAtanasov/ioniq5-monitor/compare/v0.2.1...v0.2.2) (2026-12-15)
 
 
