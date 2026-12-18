@@ -8,6 +8,7 @@ from pathlib import Path
 
 import schedule
 from battery_health import update_battery_health
+from charge_forecast import parse_forecast_days, update_charge_forecast
 from common import get_target_vehicle, get_vehicle_manager
 from influx_writer import set_vehicle_tag, write_point
 from vehicle_fields import (
@@ -26,7 +27,9 @@ from weather import (
     parse_daily,
     parse_hourly,
     resolve_location,
+    set_forecast,
     set_hourly,
+    split_days,
     temp_at,
     weather_timezone,
 )
@@ -53,6 +56,18 @@ def nominal_capacity_kwh():
     except ValueError:
         print(f"[health] ignoring BATTERY_CAPACITY_KWH={raw!r}: not a number")
         return None
+
+
+def charge_threshold_pct():
+    """CHARGE_THRESHOLD_PCT from the environment; 20 if unset or invalid."""
+    raw = os.environ.get("CHARGE_THRESHOLD_PCT", "").strip()
+    if not raw:
+        return 20.0
+    try:
+        return float(raw)
+    except ValueError:
+        print(f"[forecast] ignoring CHARGE_THRESHOLD_PCT={raw!r}: not a number")
+        return 20.0
 
 
 def load_state():
@@ -369,8 +384,11 @@ def poll_weather(vehicle):
     if location is None:
         print("[weather] no location, skipping")
         return
-    resp = fetch(*location, tz=weather_timezone(os.environ))
-    days = parse_daily(resp)
+    forecast_days = parse_forecast_days(os.environ.get("FORECAST_DAYS")) + 1
+    resp = fetch(
+        *location, tz=weather_timezone(os.environ), forecast_days=forecast_days
+    )
+    days, future = split_days(parse_daily(resp), datetime.now().date())
     for yyyymmdd, fields in days:
         write_point(
             "weather_daily",
@@ -379,7 +397,8 @@ def poll_weather(vehicle):
             timestamp=local_midnight(yyyymmdd),
         )
     set_hourly(parse_hourly(resp))
-    print(f"[weather] wrote {len(days)} days")
+    set_forecast(future)
+    print(f"[weather] wrote {len(days)} days, forecast {len(future)} days")
 
 
 # ---------------- SCHEDULER ----------------
@@ -459,7 +478,15 @@ def main():
         run_job("status", lambda: poll_status(vm, vehicle))
 
     def run_weather():
-        run_job("weather", lambda: poll_weather(vehicle))
+        if run_job("weather", lambda: poll_weather(vehicle)):
+            run_job(
+                "forecast",
+                lambda: update_charge_forecast(
+                    datetime.now().date(),
+                    charge_threshold_pct(),
+                    nominal_capacity_kwh(),
+                ),
+            )
 
     def run_trips():
         # poll_status/poll_energy_daily refresh the token themselves

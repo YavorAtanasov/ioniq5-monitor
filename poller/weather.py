@@ -1,7 +1,7 @@
 """Outside temperature and daily weather from Open-Meteo (free, no API key)."""
 
 from collections.abc import Mapping
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import requests
 
@@ -17,6 +17,9 @@ _DAILY_FIELDS = {
 
 # hour (naive local time) -> temperature; replaced on every weather poll
 _hourly: dict[datetime, float] = {}
+
+# future days (ascending) -> mean temperature; replaced on every weather poll
+_forecast: list[tuple[date, float | None]] = []
 
 
 def resolve_location(vehicle_lat, vehicle_lon, env: Mapping[str, str]):
@@ -48,7 +51,7 @@ def weather_timezone(env: Mapping[str, str]) -> str:
     return env.get("TZ") or "GMT"
 
 
-def fetch(lat: float, lon: float, tz: str) -> dict:
+def fetch(lat: float, lon: float, tz: str, forecast_days: int = 8) -> dict:
     response = requests.get(
         URL,
         params={
@@ -57,7 +60,7 @@ def fetch(lat: float, lon: float, tz: str) -> dict:
             "daily": ",".join(_DAILY_FIELDS.values()),
             "hourly": "temperature_2m",
             "past_days": 31,
-            "forecast_days": 1,
+            "forecast_days": forecast_days,
             "timezone": tz,
         },
         timeout=20,
@@ -76,6 +79,21 @@ def parse_daily(resp: dict) -> list[tuple[str, dict]]:
             fields[name] = values[i] if i < len(values) else None
         days.append((day.replace("-", ""), fields))
     return days
+
+
+def split_days(
+    days: list[tuple[str, dict]], today: date
+) -> tuple[list[tuple[str, dict]], list[tuple[date, float | None]]]:
+    """Days up to today (history, unchanged) and later days as (date, mean temp)."""
+    past = []
+    future = []
+    for yyyymmdd, fields in days:
+        day = datetime.strptime(yyyymmdd, "%Y%m%d").date()
+        if day <= today:
+            past.append((yyyymmdd, fields))
+        else:
+            future.append((day, fields.get("temp_mean_c")))
+    return past, future
 
 
 def parse_hourly(resp: dict) -> dict[datetime, float]:
@@ -102,3 +120,12 @@ def temp_at(dt: datetime | None) -> float | None:
     if local.minute >= 30:
         hour += timedelta(hours=1)
     return _hourly.get(hour)
+
+
+def set_forecast(days: list[tuple[date, float | None]]) -> None:
+    global _forecast
+    _forecast = days
+
+
+def get_forecast() -> list[tuple[date, float | None]]:
+    return _forecast
