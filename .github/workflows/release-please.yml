@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+  # Rewrite the notes of an existing release, e.g. one made before this step.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to rewrite the notes of (e.g. v0.3.0)
+        required: true
 
 permissions:
   contents: write
@@ -11,9 +17,37 @@ permissions:
 
 jobs:
   release-please:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - uses: googleapis/release-please-action@v5
+        id: release
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  # release-please writes one line per commit; add the merged PRs' descriptions,
+  # upgrade notes and dependency updates.
+  release-notes:
+    needs: release-please
+    if: >-
+      !cancelled() && (
+        github.event_name == 'workflow_dispatch' ||
+        needs.release-please.outputs.release_created == 'true'
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # history and tags, to find the previous release
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Write descriptive release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || needs.release-please.outputs.tag_name }}
+        run: python .github/scripts/release_notes.py "$TAG"
