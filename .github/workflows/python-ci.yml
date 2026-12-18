@@ -31,15 +31,11 @@ jobs:
       - name: Check the dashboard is valid JSON
         run: python -m json.tool grafana/dashboards/ioniq5-overview.json > /dev/null
 
-#      - name: Run tests with pytest
-#        run: |
-#          pytest --junitxml=reports/junit.xml
+      - name: Install poller dependencies
+        run: pip install -r poller/requirements.txt
 
-#      - name: Upload pytest results
-#        uses: actions/upload-artifact@v4
-#        with:
-#          name: pytest-results
-#          path: reports/junit.xml
+      - name: Run tests with pytest
+        run: pytest
 
   docker:
     name: Build poller image

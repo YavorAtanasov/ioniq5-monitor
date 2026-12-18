@@ -2,13 +2,34 @@ import json
 import os
 import time
 import traceback
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import schedule
+from battery_health import update_battery_health
 from common import get_target_vehicle, get_vehicle_manager
 from influx_writer import set_vehicle_tag, write_point
+from vehicle_fields import (
+    as_bool,
+    consumption_30d_kwh_per_100km,
+    month_fields,
+    months_to_poll,
+    parse_trip_start,
+    range_at_100,
+    trip_start_datetime,
+    trip_walk_start,
+)
 from version import __version__
+from weather import (
+    fetch,
+    parse_daily,
+    parse_hourly,
+    resolve_location,
+    set_hourly,
+    temp_at,
+    weather_timezone,
+)
 
 STATE_FILE = Path(__file__).resolve().parent / "data" / "state.json"
 STATE_FILE.parent.mkdir(exist_ok=True)
@@ -16,6 +37,22 @@ STATE_FILE.parent.mkdir(exist_ok=True)
 # How far back poll_trips looks: the first-run backfill, and also the cap on
 # how long a day that keeps failing is retried before it is given up on.
 TRIP_LOOKBACK_DAYS = 6
+
+
+# Latest range-at-100% estimate from poll_status, for the battery-health point.
+_last_range_at_100: float | None = None
+
+
+def nominal_capacity_kwh():
+    """BATTERY_CAPACITY_KWH from the environment; None if unset or invalid."""
+    raw = os.environ.get("BATTERY_CAPACITY_KWH", "").strip()
+    if not raw:
+        return None
+    try:
+        return float(raw)
+    except ValueError:
+        print(f"[health] ignoring BATTERY_CAPACITY_KWH={raw!r}: not a number")
+        return None
 
 
 def load_state():
@@ -69,11 +106,17 @@ def g(obj, name, default=None):
 
 # ---------------- STATUS POLL ----------------
 def poll_status(vm, vehicle):
+    global _last_range_at_100
     vm.check_and_refresh_token()
     vm.update_vehicle_with_cached_state(
         vehicle.id
     )  # cached only - doesn't wake the car
 
+    ac_target = g(vehicle, "ev_target_range_charge_AC")
+    ac_limit = g(vehicle, "ev_charge_limits_ac")
+    range_100 = range_at_100(ac_target, ac_limit)
+    if range_100 is not None:
+        _last_range_at_100 = range_100
     fields = {
         "soc_pct": g(vehicle, "ev_battery_percentage"),
         "range_km": g(vehicle, "ev_driving_range", g(vehicle, "total_driving_range")),
@@ -96,6 +139,30 @@ def poll_status(vm, vehicle):
         "door_br_open": g(vehicle, "back_right_door_is_open"),
         "ignition_on": g(vehicle, "engine_is_running"),
         "tire_warning": g(vehicle, "tire_pressure_all_warning_is_on"),
+        "tire_fl_warning": as_bool(
+            g(vehicle, "tire_pressure_front_left_warning_is_on")
+        ),
+        "tire_fr_warning": as_bool(
+            g(vehicle, "tire_pressure_front_right_warning_is_on")
+        ),
+        "tire_rl_warning": as_bool(g(vehicle, "tire_pressure_rear_left_warning_is_on")),
+        "tire_rr_warning": as_bool(
+            g(vehicle, "tire_pressure_rear_right_warning_is_on")
+        ),
+        "washer_fluid_warning": as_bool(g(vehicle, "washer_fluid_warning_is_on")),
+        "brake_fluid_warning": as_bool(g(vehicle, "brake_fluid_warning_is_on")),
+        "smart_key_battery_warning": as_bool(
+            g(vehicle, "smart_key_battery_warning_is_on")
+        ),
+        "sleep_mode": as_bool(g(vehicle, "sleep_mode_check")),
+        "target_range_ac_km": ac_target,
+        "target_range_dc_km": g(vehicle, "ev_target_range_charge_DC"),
+        "charge_limit_ac_pct": ac_limit,
+        "charge_limit_dc_pct": g(vehicle, "ev_charge_limits_dc"),
+        "range_at_100_est_km": range_100,
+        "consumption_30d_kwh_per_100km": consumption_30d_kwh_per_100km(
+            g(vehicle, "power_consumption_30d")
+        ),
         "latitude": g(vehicle, "location_latitude"),
         "longitude": g(vehicle, "location_longitude"),
         # lifetime cumulative counters, if exposed for this brand/region
@@ -131,11 +198,7 @@ def poll_trips(vm, vehicle, state):
     # The API files trips under the car's *local* date, so walk local dates,
     # not UTC ones. In Docker, set TZ in .env to the car's time zone.
     today = datetime.now().date()
-    earliest = today - timedelta(days=TRIP_LOOKBACK_DAYS)
-    start = earliest
-    if state.get("last_trip_date"):
-        # older state files hold a full datetime; .date() reads both formats
-        start = max(datetime.fromisoformat(state["last_trip_date"]).date(), earliest)
+    start = trip_walk_start(state, today, TRIP_LOOKBACK_DAYS)
 
     first_failed: date | None = None
     day = start
@@ -154,6 +217,12 @@ def poll_trips(vm, vehicle, state):
                     "avg_speed_kmh": g(trip, "avg_speed"),
                     "max_speed_kmh": g(trip, "max_speed"),
                 }
+                trip_start = parse_trip_start(g(trip, "hhmmss"))
+                if trip_start:
+                    fields["start_time"], fields["start_hour"] = trip_start
+                fields["start_temp_c"] = temp_at(
+                    trip_start_datetime(yyyymmdd, g(trip, "hhmmss"))
+                )
                 write_point(
                     "trips",
                     fields,
@@ -181,6 +250,8 @@ def poll_trips(vm, vehicle, state):
     # Resume from the first day that failed so it is retried next run, instead
     # of being skipped for good. TRIP_LOOKBACK_DAYS caps how long that lasts.
     state["last_trip_date"] = (first_failed or today).isoformat()
+    if first_failed is None:
+        state["trip_start_backfilled"] = True
     save_state(state)
 
 
@@ -251,6 +322,66 @@ def poll_energy_daily(vm, vehicle, state):
         )
 
 
+# ---------------- MONTH SUMMARY POLL (once a day) ----------------
+def poll_month_trips(vm, vehicle, state):
+    today = datetime.now().date()
+    for yyyymm in months_to_poll(state.get("last_month_poll_date"), today):
+        try:
+            vm.update_month_trip_info(vehicle.id, yyyymm)
+            info = g(vehicle, "month_trip_info")
+            if info is None:
+                print(f"[month] {yyyymm}: month_trip_info MISSING")
+                continue
+            fields = month_fields(info)
+            write_point(
+                "trips_monthly",
+                fields,
+                tags={"month": yyyymm},
+                timestamp=local_midnight(yyyymm + "01"),
+            )
+            print(
+                f"[month] {yyyymm}: trips={fields['trip_count']} "
+                f"distance={fields['distance_km']}"
+            )
+        except Exception as e:  # not available everywhere (e.g. US/CA); keep going
+            if isinstance(e, (KeyboardInterrupt, SystemExit)):
+                raise
+            print(f"[month] {yyyymm} FAILED: {type(e).__name__}: {e}")
+    # Marked even after a failure: a month that keeps failing then costs one
+    # attempt a day, not one per energy run.
+    state["last_month_poll_date"] = today.isoformat()
+    save_state(state)
+
+
+# ---------------- BATTERY HEALTH (computed from stored data, no API calls) ----------------
+def poll_battery_health():
+    written = update_battery_health(
+        _last_range_at_100, nominal_capacity_kwh(), datetime.now().date()
+    )
+    print(f"[health] wrote {written} points")
+
+
+# ---------------- WEATHER POLL (Open-Meteo, not the car API) ----------------
+def poll_weather(vehicle):
+    location = resolve_location(
+        g(vehicle, "location_latitude"), g(vehicle, "location_longitude"), os.environ
+    )
+    if location is None:
+        print("[weather] no location, skipping")
+        return
+    resp = fetch(*location, tz=weather_timezone(os.environ))
+    days = parse_daily(resp)
+    for yyyymmdd, fields in days:
+        write_point(
+            "weather_daily",
+            fields,
+            tags={"date": yyyymmdd},
+            timestamp=local_midnight(yyyymmdd),
+        )
+    set_hourly(parse_hourly(resp))
+    print(f"[weather] wrote {len(days)} days")
+
+
 # ---------------- SCHEDULER ----------------
 def record_run(job):
     """Heartbeat for the dashboard's "Poller ran": written after each job that
@@ -307,55 +438,56 @@ def main():
     status_minutes = int(os.environ.get("STATUS_POLL_MINUTES", "60"))
     trip_minutes = int(os.environ.get("TRIP_POLL_MINUTES", "30"))
     energy_minutes = int(os.environ.get("ENERGY_POLL_MINUTES", "240"))
+    weather_minutes = int(os.environ.get("WEATHER_POLL_MINUTES", "180"))
+
+    def run_job(name: str, fn: Callable[[], None], record: bool = True) -> bool:
+        try:
+            fn()
+            if record:
+                record_run(name)
+            return True
+        except (
+            Exception
+        ) as e:  # broad catch to keep polling resilient; re-raises interrupts
+            if isinstance(e, (KeyboardInterrupt, SystemExit)):
+                raise
+            print(f"{name} job error: {type(e).__name__}: {e}")
+            traceback.print_exc()
+            return False
 
     def run_status():
-        try:
-            poll_status(vm, vehicle)
-            record_run("status")
-        except (
-            Exception
-        ) as e:  # broad catch to keep polling resilient; re-raises interrupts
-            if isinstance(e, (KeyboardInterrupt, SystemExit)):
-                raise
-            print(f"poll_status error: {type(e).__name__}: {e}")
-            traceback.print_exc()
+        run_job("status", lambda: poll_status(vm, vehicle))
+
+    def run_weather():
+        run_job("weather", lambda: poll_weather(vehicle))
 
     def run_trips():
-        try:
-            # poll_status/poll_energy_daily refresh the token themselves
+        # poll_status/poll_energy_daily refresh the token themselves
+        def job():
             vm.check_and_refresh_token()
             poll_trips(vm, vehicle, state)
-            record_run("trips")
-        except (
-            Exception
-        ) as e:  # broad catch to keep polling resilient; re-raises interrupts
-            if isinstance(e, (KeyboardInterrupt, SystemExit)):
-                raise
-            print(f"poll_trips error: {type(e).__name__}: {e}")
-            traceback.print_exc()
+
+        run_job("trips", job)
 
     def run_energy():
-        try:
-            poll_energy_daily(vm, vehicle, state)
-            record_run("energy")
-        except (
-            Exception
-        ) as e:  # broad catch to keep polling resilient; re-raises interrupts
-            if isinstance(e, (KeyboardInterrupt, SystemExit)):
-                raise
-            print(f"poll_energy_daily error: {type(e).__name__}: {e}")
-            traceback.print_exc()
+        # separate jobs so a month failure doesn't hide energy
+        run_job("energy", lambda: poll_energy_daily(vm, vehicle, state))
+        run_job("month", lambda: poll_month_trips(vm, vehicle, state), record=False)
+        run_job("health", poll_battery_health)
 
     run_status()
+    run_weather()  # before trips, so new trips get their start temperature
     run_trips()
     run_energy()
 
     schedule.every(status_minutes).minutes.do(run_status)
+    schedule.every(weather_minutes).minutes.do(run_weather)
     schedule.every(trip_minutes).minutes.do(run_trips)
     schedule.every(energy_minutes).minutes.do(run_energy)
 
     print(
-        f"Scheduled: status every {status_minutes}m, trips every {trip_minutes}m, energy every {energy_minutes}m"
+        f"Scheduled: status every {status_minutes}m, trips every {trip_minutes}m, "
+        f"energy every {energy_minutes}m, weather every {weather_minutes}m"
     )
     while True:
         schedule.run_pending()

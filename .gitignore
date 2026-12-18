@@ -4,3 +4,4 @@ poller/data/*.json
 venv/
 __pycache__/
 .idea/
+.superpowers/
