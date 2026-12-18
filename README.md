@@ -24,6 +24,7 @@ A pre-built Grafana dashboard with:
 - **Battery health**: a rough usable-capacity trend estimated from your own data (set `BATTERY_CAPACITY_KWH` for a % of nominal)
 - **Location**: last known position on a map
 - **Weather**: daily temperature and precipitation from [Open-Meteo](https://open-meteo.com/) (free, no key), plotted against your efficiency and climate-control share, and recorded as the outside temperature at the start of each trip. The car's position, rounded to ~1 km, is sent to Open-Meteo to look up the weather; set `WEATHER_LATITUDE` / `WEATHER_LONGITUDE` to use a fixed location instead.
+- **Charging forecast**: predicts the next days' energy use and the date the battery will drop below your charge threshold (`CHARGE_THRESHOLD_PCT`), from your usual weekday driving and the weather forecast. It is computed from data already stored (plus the Open-Meteo forecast), so it makes no extra Bluelink requests.
 
 All of it lives in your own InfluxDB instance, so it's yours to keep, query, or export — the only thing that leaves your machine, besides the requests to Hyundai/Kia, is the approximate (about 1 km) location sent to Open-Meteo to look up the weather. Set `WEATHER_LATITUDE` / `WEATHER_LONGITUDE` to use a fixed location of your choice instead.
 
@@ -121,6 +122,8 @@ It can take a few polling cycles (up to an hour, by default) before the dashboar
 | `STATUS_POLL_MINUTES` | How often to check live status (cached, default 60) |
 | `TRIP_POLL_MINUTES` | How often to check for new trips (cached, default 30) |
 | `WEATHER_POLL_MINUTES` | How often to fetch weather from Open-Meteo (default 180) |
+| `CHARGE_THRESHOLD_PCT` | State of charge (%) below which the forecast says to charge (default 20) |
+| `FORECAST_DAYS` | Days of weather forecast to fetch, max 15 (default 7); also the charging forecast horizon |
 | `WEATHER_LATITUDE` / `WEATHER_LONGITUDE` | Optional fixed location for the weather; empty uses the car's position, rounded to ~1 km |
 | `ENERGY_POLL_MINUTES` | How often to pull the daily energy breakdown (cached, default 240 — see the rate-limit note above) |
 | `BATTERY_CAPACITY_KWH` | Optional nominal battery size in kWh (e.g. `77.4` for IONIQ 5 Long Range 2022-24). Adds "% of nominal" to the battery-health panel |
@@ -197,6 +200,7 @@ poller/
   main.py               # scheduler: status + trip + energy + weather polling
   vehicle_fields.py     # pure helpers turning API values into dashboard fields
   weather.py            # Open-Meteo client: daily weather and hourly temperature
+  charge_forecast.py    # charging forecast: usual daily distance x temperature-based efficiency
   battery_health.py     # battery degradation (state of health) estimates
   tests/                # pytest suite for the helpers above
   migrate_daily_timestamps.py  # one-time upgrade: daily points to local midnight

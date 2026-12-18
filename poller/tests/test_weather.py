@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 import pytest
 import weather
@@ -23,6 +23,7 @@ RESP = {
 def reset_hourly():
     yield
     weather.set_hourly({})
+    weather.set_forecast([])
 
 
 def test_resolve_location_env_wins():
@@ -97,11 +98,53 @@ def test_fetch_params(monkeypatch):
     assert weather.fetch(42.7, 23.32, "Europe/Sofia") == RESP
     assert seen["url"] == "https://api.open-meteo.com/v1/forecast"
     assert seen["params"]["past_days"] == 31
+    assert seen["params"]["forecast_days"] == 8
     assert seen["params"]["latitude"] == 42.7
     assert seen["params"]["longitude"] == 23.32
     assert seen["params"]["timezone"] == "Europe/Sofia"
     assert seen["timeout"] == 20
     assert seen["checked"]
+
+
+def test_fetch_forecast_days_passed_through(monkeypatch):
+    seen = {}
+
+    class Resp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return RESP
+
+    def fake_get(url, params=None, timeout=None):
+        seen.update(params=params)
+        return Resp()
+
+    monkeypatch.setattr(weather.requests, "get", fake_get)
+    weather.fetch(42.7, 23.32, "GMT", forecast_days=3)
+    assert seen["params"]["forecast_days"] == 3
+
+
+def _day(ymd, mean):
+    return (ymd, {"temp_mean_c": mean, "temp_max_c": 1.0})
+
+
+def test_split_days():
+    days = [_day("20261217", 1.5), _day("20261218", 2.5), _day("20261219", 3.5)]
+    past, future = weather.split_days(days, date(2026, 12, 18))
+    assert past == days[:2]
+    assert future == [(date(2026, 12, 19), 3.5)]
+
+
+def test_split_days_null_temp():
+    _, future = weather.split_days([_day("20261219", None)], date(2026, 12, 18))
+    assert future == [(date(2026, 12, 19), None)]
+
+
+def test_forecast_cache_roundtrip():
+    forecast = [(date(2026, 12, 19), 3.5), (date(2026, 12, 20), None)]
+    weather.set_forecast(forecast)
+    assert weather.get_forecast() == forecast
 
 
 def test_weather_timezone():
