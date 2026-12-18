@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/YavorAtanasov/ioniq5-monitor/compare/v0.3.0...v0.4.0) (2026-12-18)
+
+
+### Features
+
+* add charging forecast ([1bc7346](https://github.com/YavorAtanasov/ioniq5-monitor/commit/1bc7346f477158521b74c5d5dad8d63c76097660))
+* add charging forecast ([562cb6b](https://github.com/YavorAtanasov/ioniq5-monitor/commit/562cb6b8c1d864a3f27ee2a28a5d0ab75e02e69c))
+
 ## [0.3.0](https://github.com/YavorAtanasov/ioniq5-monitor/compare/v0.2.2...v0.3.0) (2026-12-18)
 
 
