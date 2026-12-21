@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/YavorAtanasov/ioniq5-monitor/compare/v0.4.0...v0.4.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* energy counter sums daily stats since data start ([#53](https://github.com/YavorAtanasov/ioniq5-monitor/issues/53)) ([5aa0099](https://github.com/YavorAtanasov/ioniq5-monitor/commit/5aa0099bd4aee2070fcf1cd7580293f3ee62a9a6))
+
 ## [0.4.0](https://github.com/YavorAtanasov/ioniq5-monitor/compare/v0.3.0...v0.4.0) (2026-12-18)
 
 
